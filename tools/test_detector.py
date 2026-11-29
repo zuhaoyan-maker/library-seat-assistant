@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app import config  # noqa: E402
 from app.detectors import DiffSeatObserver, MockObserver  # noqa: E402
 from app.history import HistoryStore  # noqa: E402
+from app.reservations import ReservationStore, decorate_snapshot  # noqa: E402
 from app.seatmap import default_seatmap, point_in_polygon  # noqa: E402
 from app.state_machine import FREE, OCCUPIED, RoomState  # noqa: E402
 
@@ -150,6 +151,43 @@ def main() -> int:
     mock = MockObserver(seatmap, seed=1)
     res = mock.observe(None)
     check("覆盖全部座位", len(res) == 15, str(len(res)))
+
+    print("\n[7] 预约")
+    rs = ReservationStore(path=Path("/tmp/_seat_test_resv.json"), ttl=60)
+    rs.clear()
+    ok, _ = rs.reserve("A1", "dev1", "小明", now=1000)
+    check("空闲座位可以预约", ok)
+    ok2, _ = rs.reserve("A1", "dev2", "小红", now=1001)
+    check("同一座位不能重复预约", not ok2)
+    ok3, _ = rs.reserve("A2", "dev1", "小明", now=1002)
+    ok4, msg4 = rs.reserve("A3", "dev1", "小明", now=1003)
+    check("每人最多 2 个", ok3 and not ok4, msg4)
+    okc, _ = rs.cancel("A1", "dev2")
+    check("别人不能取消你的预约", not okc)
+    rs.release("A2")
+    check("到座后预约自动结束", rs.get("A2") is None)
+    rs.sweep(1000 + 61)
+    check("超过 TTL 自动释放", rs.get("A1") is None)
+    rs.clear()
+
+    print("\n[8] 预约与物理状态冲突")
+    rs2 = ReservationStore(path=None, ttl=600)
+    snap = {
+        "seats": [
+            {"id": "A1", "state": "away"},
+            {"id": "A2", "state": "free"},
+            {"id": "A3", "state": "occupied"},
+        ],
+        "summary": {"total": 3, "free": 1, "occupied": 1, "away": 1, "unknown": 0},
+    }
+    rs2.reserve("A1", "d1", "小明", now=time.time())
+    decorate_snapshot(snap, rs2.active(), time.time())
+    total = sum(snap["summary"][k] for k in ("free", "occupied", "away", "unknown", "reserved"))
+    check("五项统计加起来等于座位数", total == 3, f"sum={total}")
+    check("预约信息挂在座位上", "reservation" in snap["seats"][0])
+    check("暂离和预约冲突被标记", snap["seats"][0].get("conflict") == "away")
+    check("暂离计数已扣掉", snap["summary"]["away"] == 0)
+    rs2.clear()
 
     print(f"\n{'=' * 46}")
     print(f"  通过 {PASS} / {PASS + FAIL}")

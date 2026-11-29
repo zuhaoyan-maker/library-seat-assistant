@@ -8,7 +8,7 @@
     sel: null,
   };
 
-  const STATE_TEXT = { free: "空", occupied: "占用", away: "暂离", unknown: "未知" };
+  const STATE_TEXT = { free: "空", reserved: "已约", occupied: "占用", away: "暂离", unknown: "未知" };
   const MODE_TEXT = { diff: "差分模式", yolo: "视觉模型", mock: "演示数据" };
 
   /* ---------- 工具 ---------- */
@@ -69,6 +69,7 @@
 
     const sm = snap.summary || {};
     $("#nFree").textContent = sm.free ?? "-";
+    $("#nRes").textContent = sm.reserved ?? 0;
     $("#nOcc").textContent = sm.occupied ?? "-";
     $("#nAway").textContent = sm.away ?? "-";
     $("#nUnk").textContent = sm.unknown ?? "-";
@@ -76,6 +77,7 @@
     renderAlert(snap);
     renderAdvice(snap);
     renderGrid(snap.seats || []);
+    if (S.sel) paintSheet();
 
     const live = snap.camera === "ok" || snap.camera === "mock";
     setLive(live ? "on" : "warn");
@@ -127,7 +129,8 @@
   function buildCard(seat) {
     const el = document.createElement("button");
     el.className = "seat";
-    el.innerHTML = '<span class="sid"></span><span class="st"></span><span class="ago"></span>';
+    el.innerHTML =
+      '<span class="sid"></span><span class="st"></span><span class="ago"></span><i class="bar"></i>';
     el.addEventListener("click", () => openSheet(seat.id));
     S.nodes.set(seat.id, el);
     return el;
@@ -226,11 +229,18 @@
     seats.forEach((seat) => {
       const el = S.nodes.get(seat.id);
       if (!el) return;
-      el.dataset.state = seat.state;
+      const ds = displayState(seat);
+      el.dataset.state = ds;
       el.dataset.id = seat.id;
       $(".sid", el).textContent = seat.label;
-      $(".st", el).textContent = STATE_TEXT[seat.state] || seat.state;
-      $(".ago", el).textContent = seat.state === "unknown" ? "无数据" : ago(seat.updated);
+      $(".st", el).textContent = STATE_TEXT[ds] || ds;
+      el.classList.toggle("conflict", !!seat.conflict);
+      if (ds === "reserved") {
+        applyCountdown(el, seat);
+      } else {
+        el.classList.remove("urgent");
+        $(".ago", el).textContent = seat.state === "unknown" ? "无数据" : ago(seat.updated);
+      }
       el.title = `${seat.label}${
         seat.tags && seat.tags.length ? " · " + seat.tags.join(" / ") : ""
       }`;
@@ -344,14 +354,176 @@
     }
   }
 
-  /* ---------- 纠错弹层 ---------- */
-  function openSheet(id) {
-    const seat = (S.snap.seats || []).find((s) => s.id === id);
+  /* ---------- 预约 ---------- */
+  function deviceId() {
+    let id = localStorage.getItem("seat_device");
+    if (!id) {
+      id =
+        window.crypto && crypto.randomUUID
+          ? crypto.randomUUID()
+          : "d" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem("seat_device", id);
+    }
+    return id;
+  }
+
+  function myName() {
+    return localStorage.getItem("seat_name") || "同学";
+  }
+
+  function seatById(id) {
+    return (S.snap && S.snap.seats ? S.snap.seats : []).find((s) => s.id === id);
+  }
+
+  // 预约优先：只要还有预约就显示"已约"，不让物理状态把它顶掉
+  function displayState(seat) {
+    return seat.reservation ? "reserved" : seat.state;
+  }
+
+  const URGENT_SEC = 120; // 剩不到 2 分钟就开始闪
+
+  function applyCountdown(el, seat) {
+    const r = seat.reservation;
+    const now = Date.now() / 1000;
+    const left = Math.max(0, r.expires - now);
+    const total = Math.max(1, r.expires - r.created);
+    $(".ago", el).textContent = fmtLeft(r.expires);
+    el.style.setProperty("--p", Math.max(0, Math.min(100, (left / total) * 100)).toFixed(1) + "%");
+    el.classList.toggle("urgent", left <= URGENT_SEC);
+  }
+
+  function tickReserved() {
+    if (!S.snap) return;
+    const now = Date.now() / 1000;
+    (S.snap.seats || []).forEach((seat) => {
+      if (!seat.reservation) return;
+      const el = S.nodes.get(seat.id);
+      if (el) applyCountdown(el, seat);
+    });
+    const c = document.getElementById("resvCount");
+    if (c && S.sel) {
+      const seat = seatById(S.sel);
+      if (seat && seat.reservation) c.textContent = fmtLeft(seat.reservation.expires);
+    }
+  }
+
+  function fmtLeft(expires) {
+    const left = Math.max(0, Math.floor(expires - Date.now() / 1000));
+    const m = Math.floor(left / 60);
+    const s = left % 60;
+    return m + ":" + String(s).padStart(2, "0");
+  }
+
+  function escapeHtml(t) {
+    return String(t).replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+    );
+  }
+
+  let toastTimer = null;
+
+  function toast(msg, kind) {
+    let el = document.getElementById("toast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "toast";
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.className = "toast show " + (kind || "ok");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.className = "toast";
+    }, 3200);
+  }
+
+  async function reserveSeat(id) {
+    const name = prompt("留个称呼，别人看到就知道是谁约的（可以留空）", myName());
+    if (name === null) return;
+    localStorage.setItem("seat_name", (name || "同学").trim().slice(0, 12) || "同学");
+    const res = await fetch("/api/reserve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seat_id: id, device: deviceId(), name: myName() }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast(d.error || "预约失败", "err");
+      return;
+    }
+    const r = d.reservation;
+    const secs = r ? Math.max(0, Math.round(r.left)) : 600;
+    toast(
+      secs >= 120 ? `已为你保留 ${Math.round(secs / 60)} 分钟` : `已为你保留 ${secs} 秒`,
+      "ok"
+    );
+  }
+
+  async function cancelReserve(id) {
+    const res = await fetch("/api/release", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seat_id: id, device: deviceId() }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast(d.error || "取消失败", "err");
+      return;
+    }
+    toast("已取消预约", "ok");
+  }
+
+  /* ---------- 座位详情弹层 ---------- */
+  function paintSheet() {
+    const seat = S.sel ? seatById(S.sel) : null;
     if (!seat) return;
-    S.sel = id;
+    const ds = displayState(seat);
+
     $("#sheetTitle").textContent = seat.label;
-    const st = STATE_TEXT[seat.state] || seat.state;
-    $("#sheetMeta").textContent = `系统判断：${st} · ${ago(seat.updated)}更新`;
+    let meta = `系统判断：${STATE_TEXT[ds] || ds}`;
+    if (ds !== seat.state) meta += `（实际：${STATE_TEXT[seat.state] || seat.state}）`;
+    meta += ` · ${ago(seat.updated)}更新`;
+    $("#sheetMeta").textContent = meta;
+
+    const r = seat.reservation;
+    const mine = r && r.owner === deviceId();
+    let html = "";
+
+    if (ds === "reserved") {
+      html =
+        `<div class="resv-line">${mine ? "你已预约" : escapeHtml(r.name) + " 已预约"}` +
+        ` · <b id="resvCount">${fmtLeft(r.expires)}</b> 后自动释放</div>`;
+      if (seat.conflict) {
+        html +=
+          '<div class="resv-warn">摄像头看到这个座位' +
+          (seat.conflict === "away" ? "上有物品（暂离）" : "已经有人在坐") +
+          "，可能被人先占了。</div>";
+      }
+      if (mine) html += '<button class="btn small-btn" id="btnCancelResv">取消预约</button>';
+    } else if (seat.state === "free") {
+      html =
+        '<button class="btn ok" id="btnReserve">预约这个座位（保留 10 分钟）</button>' +
+        '<p class="muted small" style="margin:8px 0 0">' +
+        "预约只是先在页面上占个位，不会真的锁住椅子；到了没人坐，10 分钟后自动释放。</p>";
+    } else if (seat.state === "occupied") {
+      html = '<div class="muted small">这个座位有人，不能预约</div>';
+    } else if (seat.state === "away") {
+      html = '<div class="muted small">这个座位东西还在（暂离），不能预约</div>';
+    } else {
+      html = '<div class="muted small">看不到这个座位的情况，暂时不能预约</div>';
+    }
+
+    const box = $("#sheetReserve");
+    box.innerHTML = html;
+    const b1 = $("#btnReserve");
+    if (b1) b1.onclick = () => reserveSeat(seat.id);
+    const b2 = $("#btnCancelResv");
+    if (b2) b2.onclick = () => cancelReserve(seat.id);
+  }
+
+  function openSheet(id) {
+    S.sel = id;
+    paintSheet();
     $("#sheet").classList.remove("hidden");
   }
 
@@ -390,6 +562,7 @@
     connect();
     loadTrend();
     loadForecast();
+    setInterval(tickReserved, 1000);
     setInterval(loadTrend, 60_000);
     setInterval(loadForecast, 300_000);
     window.addEventListener("resize", () => {

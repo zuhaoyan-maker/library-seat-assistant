@@ -216,6 +216,28 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/upload":
             return self._upload(url)
 
+        if path == "/api/reserve":
+            body = self._read_json()
+            seat_id = str(body.get("seat_id", ""))
+            owner = str(body.get("device", ""))[:64]
+            name = str(body.get("name", ""))[:24]
+            if not seat_id:
+                return self._err(400, "缺少 seat_id")
+            ok, msg = app.reserve_seat(seat_id, owner, name)
+            if not ok:
+                return self._err(409, msg)
+            r = app.reservations.get(seat_id)
+            return self._json({"ok": True, "reservation": r.to_dict() if r else None})
+
+        if path == "/api/release":
+            body = self._read_json()
+            seat_id = str(body.get("seat_id", ""))
+            owner = str(body.get("device", ""))[:64]
+            ok, msg = app.cancel_reservation(seat_id, owner)
+            if not ok:
+                return self._err(400, msg)
+            return self._json({"ok": True})
+
         if path == "/api/report":
             body = self._read_json()
             seat_id = str(body.get("seat_id", ""))

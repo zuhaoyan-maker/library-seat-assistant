@@ -13,8 +13,9 @@ import numpy as np
 from . import config
 from .detectors import SeatObserver, build_observer
 from .history import HistoryStore
+from .reservations import ReservationStore, decorate_snapshot
 from .seatmap import SeatMap
-from .state_machine import RoomState
+from .state_machine import FREE, OCCUPIED, RoomState
 
 
 def _is_url(s: str) -> bool:
@@ -219,6 +220,10 @@ class App:
         self.source = FrameSource(source)
         # 演示/视频数据单独存，别污染真实房间的历史和预测基线
         self.history = HistoryStore(path=self._history_path())
+        self.reservations = ReservationStore(
+            path=config.DATA_DIR / ("reservations_demo.json" if self.source.is_file
+                                    else "reservations.json")
+        )
 
         self.source = FrameSource(source)
         self.reference: np.ndarray | None = None
@@ -282,6 +287,7 @@ class App:
                 "source": self.source_label(),
             }
         )
+        snap["summary"]["reserved"] = 0
         return snap
 
     def camera_status(self) -> str:
@@ -319,7 +325,17 @@ class App:
             obs = self.observer.observe(frame) if frame is not None else {}
 
         self.room.apply(obs, now)
+
+        # 预约的两条自动结束规则
+        self.reservations.sweep(now)
+        for seat_id in list(self.reservations.active()):
+            rt = self.room.runtimes.get(seat_id)
+            # 摄像头看到有人 -> 不管是不是本人，预约都结束，交还给物理状态
+            if rt is not None and rt.state == OCCUPIED:
+                self.reservations.release(seat_id)
+
         snap = self.room.snapshot()
+        self._decorate(snap, now)
         snap.update(
             {
                 "mode": self.mode,
@@ -368,6 +384,12 @@ class App:
                 "p_find": 0.0,
             }
 
+        reserved = len(self.reservations.active())
+        data["reserved"] = reserved
+        if reserved and data.get("level") in ("good", "ok"):
+            # 空位数已经不含预约座位了，所以这里是"另有"而不是"其中"
+            data["text"] = f"{data['text']}，另有 {reserved} 个已预约"
+
         self._advice_cache = (now, data)
         return data
 
@@ -380,6 +402,30 @@ class App:
         data["points_now"] = self._now_point()
         self._forecast_cache = (now, data)
         return data
+
+    def _decorate(self, snap: dict, now: float) -> None:
+        decorate_snapshot(snap, self.reservations.active(), now)
+
+    def reserve_seat(self, seat_id: str, owner: str, name: str) -> tuple[bool, str]:
+        if not owner:
+            return False, "缺少设备标识"
+        rt = self.room.runtimes.get(seat_id)
+        if rt is None:
+            return False, "没有这个座位"
+        if rt.state != FREE:
+            return False, "这个座位现在不是空闲状态"
+        ok, msg = self.reservations.reserve(seat_id, owner, name)
+        if ok:
+            self._advice_cache = (0.0, {})
+            print(f"[reserve] {seat_id} <- {name} ({owner[:8]})")
+        return ok, msg
+
+    def cancel_reservation(self, seat_id: str, owner: str) -> tuple[bool, str]:
+        ok, msg = self.reservations.cancel(seat_id, owner)
+        if ok:
+            self._advice_cache = (0.0, {})
+            print(f"[reserve] 取消 {seat_id} ({owner[:8]})")
+        return ok, msg
 
     def _now_point(self) -> dict:
         rec = self.history.recent(5)
@@ -403,6 +449,10 @@ class App:
                 self.mode = "diff"
             self.room = RoomState(self.seatmap)
             self.history = HistoryStore(path=self._history_path())
+            # 视频演示用自己的预约文件，别把真实房间的预约带进来
+            self.reservations = ReservationStore(
+                path=config.DATA_DIR / "reservations_demo.json"
+            )
             self.reference = None
             self.observer = None
             self._auto_reference = True

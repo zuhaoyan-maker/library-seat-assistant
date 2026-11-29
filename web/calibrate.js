@@ -118,6 +118,14 @@
   function renderList() {
     const box = $("#list");
     $("#count").textContent = S.seats.length;
+
+    // 编号是按原座位图顺序自动分配的，画错顺序标签就会串。
+    // 所以把"下一个该画哪个"直接显示出来。
+    const usedIds = new Set(S.seats.map((s) => s.id));
+    const next = S.pool.find((t) => !usedIds.has(t.id));
+    $("#nextHint").textContent = next
+      ? `下一个编号：${next.label} —— 按「隔断 1→7，再 A 桌，再 B 桌」的顺序画`
+      : "15 个都画完了，可以点「保存」";
     if (!S.seats.length) {
       box.innerHTML = '<span class="muted small">还没画座位</span>';
       return;

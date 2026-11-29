@@ -29,6 +29,7 @@
 
 <section class="stats" aria-label="座位统计">
   <div class="stat s-free"><b id="nFree">-</b><span>空闲</span></div>
+  <div class="stat s-res"><b id="nRes">-</b><span>预约</span></div>
   <div class="stat s-occ"><b id="nOcc">-</b><span>在用</span></div>
   <div class="stat s-away"><b id="nAway">-</b><span>暂离</span></div>
   <div class="stat s-unk"><b id="nUnk">-</b><span>未知</span></div>
@@ -39,6 +40,7 @@
     <h2>座位</h2>
     <div class="legend">
       <i class="k free"></i>空
+      <i class="k res"></i>预约
       <i class="k occ"></i>占用
       <i class="k away"></i>暂离
       <i class="k unk"></i>未知
@@ -69,6 +71,7 @@
   <div class="sheet-box">
     <h3 id="sheetTitle">A1</h3>
     <p class="muted small" id="sheetMeta"></p>
+    <div id="sheetReserve" class="reserve-box"></div>
     <p class="small">这个座位现在实际情况是？</p>
     <div class="sheet-actions">
       <button class="btn" data-says="person">有人</button>
