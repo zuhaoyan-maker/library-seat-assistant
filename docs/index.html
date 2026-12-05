@@ -742,7 +742,7 @@ footer p:last-child { margin-bottom: 0; }
       "fb.export": "导出本机记录",
       "fb.sent": "已发送，维护者邮箱会自动收到（通常几分钟内）",
       "fb.queued": "发送失败（网络或通道暂不可用）。反馈已暂存在你本机，可点「重发待发反馈」补发，或导出/复制后自己发。",
-      "fb.nodata": "反馈提交后会自动转发到维护者邮箱 126091027@cuhk.edu.cn（经第三方表单服务 FormSubmit，通常几分钟内到达）。首次使用需维护者在邮箱里完成一次激活；若尚未激活或网络不通，页面会明确提示，反馈只暂存在你本机，可重发或导出。本站不保存反馈内容。",
+      "fb.nodata": "反馈提交后会自动转发到维护者邮箱 126091027@link.cuhk.edu.cn（经第三方表单服务 FormSubmit，通常几分钟内到达）。首次使用需维护者在邮箱里完成一次激活；若尚未激活或网络不通，页面会明确提示，反馈只暂存在你本机，可重发或导出。本站不保存反馈内容。",
       "fb.pending": "通道还没激活：维护者需先打开邮箱里的「Activate Form」链接点一次。这条反馈已暂存在你本机，激活后点「重发待发反馈」即可补发。",
       "fb.retry": "重发待发反馈",
       "fb.retry.none": "没有待发反馈",
@@ -842,7 +842,7 @@ footer p:last-child { margin-bottom: 0; }
       "fb.export": "Export local log",
       "fb.sent": "Sent - it arrives in the site owner mailbox automatically, usually within minutes",
       "fb.queued": "Delivery failed (network or channel unavailable). Saved on your device - use Resend pending later, or export/copy it.",
-      "fb.nodata": "Feedback is forwarded automatically to the site owner mailbox 126091027@cuhk.edu.cn via a third-party form service (FormSubmit), usually within minutes. The owner must activate the channel once in their inbox first; if it is not active or the network is down, the page says so and your message stays on your device to resend or export. Nothing is stored on this site.",
+      "fb.nodata": "Feedback is forwarded automatically to the site owner mailbox 126091027@link.cuhk.edu.cn via a third-party form service (FormSubmit), usually within minutes. The owner must activate the channel once in their inbox first; if it is not active or the network is down, the page says so and your message stays on your device to resend or export. Nothing is stored on this site.",
       "fb.pending": "Channel not activated yet: the site owner must click the Activate Form link in their inbox once. This feedback is saved on your device; use Resend pending after activation.",
       "fb.retry": "Resend pending",
       "fb.retry.none": "Nothing pending",
@@ -2076,7 +2076,7 @@ footer p:last-child { margin-bottom: 0; }
      用第三方表单服务 FormSubmit 把反馈自动转发到维护者邮箱；
      只有它返回 success:"true" 才算送达。未激活 / 断网时反馈只暂存提交者本机，
      可重发或导出，绝不假装成功。 */
-  const FB_ENDPOINT = "https://formsubmit.co/ajax/126091027@cuhk.edu.cn";
+  const FB_ENDPOINT = "https://formsubmit.co/ajax/126091027@link.cuhk.edu.cn";
   const FB_TYPE = { bug: "识别不准", idea: "功能建议", other: "其他" };
   function fbToForm(payload) {
     const f = {
