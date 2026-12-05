@@ -370,11 +370,27 @@ footer p:last-child { margin-bottom: 0; }
 /* 主界面上传入口，提到台面上 */
 #btnQuickUpload{border-color:#2f6fed;color:#2f6fed;font-weight:600}
 
+
+/* ---- 公开版手机窄屏修正：仅在 <=600px 生效 ---- */
+.pubnote{position:sticky;top:0;z-index:98;background:#eef6ff;color:#1d4ed8;
+  padding:6px 12px;font-size:12px;border-bottom:1px solid #bfdbfe;text-align:center}
+@media (max-width: 600px){
+  .group-row{flex-direction:column;gap:12px}
+  .group-row > .group{width:100%}
+  /* 覆盖 JS 写进 style 的 repeat(n,1fr)：窄屏固定 4 列，7 个隔断位自动折成两行 */
+  .seat-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px}
+  .seat{padding:8px 2px;min-height:64px}
+  .grid-head{flex-wrap:wrap;gap:6px}
+  .legend{flex-wrap:wrap;gap:6px}
+  .stats{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  .top{flex-wrap:wrap;gap:8px}
+  .fc{scroll-snap-type:x proximity}
+}
+
 </style>
 </head>
 <body>
-<div style="position:sticky;top:0;z-index:99;background:#fff7ed;color:#9a3412;padding:8px 14px;font-size:12.5px;border-bottom:1px solid #fed7aa">渲染快照：数据来自内置模拟层，控件都能点。真实运行请执行 <code>python run.py --source none --admin-token seat2026</code>。</div>
-
+<div class="pubnote">公开演示版 · 数据内置在页面里，打开就能用</div>
 <header class="top">
   <div class="brand">
     <span class="live" id="live" aria-hidden="true"></span>
