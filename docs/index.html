@@ -397,7 +397,7 @@ footer p:last-child { margin-bottom: 0; }
 </style>
 </head>
 <body>
-<div class="pubnote">公开演示版 v4 · 数据内置在页面里，打开就能用 · 代码仓库：<a href="https://github.com/zuhaoyan-maker/library-seat-assistant">github.com/zuhaoyan-maker/library-seat-assistant</a></div>
+<div class="pubnote">公开演示版 v5 · 数据内置在页面里，打开就能用 · 代码仓库：<a href="https://github.com/zuhaoyan-maker/library-seat-assistant">github.com/zuhaoyan-maker/library-seat-assistant</a></div>
 <header class="top">
   <div class="brand">
     <span class="live" id="live" aria-hidden="true"></span>
@@ -575,6 +575,9 @@ footer p:last-child { margin-bottom: 0; }
         <button class="btn" id="fbCopy" data-i18n="fb.copy">复制反馈全文</button>
         <button class="btn" id="fbExport" data-i18n="fb.export">导出本机记录</button>
       </div>
+      <button class="btn" id="fbRetry" style="margin-top:8px;width:100%">
+        <span data-i18n="fb.retry">重发待发反馈</span> <span id="fbRetryN"></span>
+      </button>
       <p class="status" id="fbStatus"></p>
     </div>
 
@@ -737,9 +740,13 @@ footer p:last-child { margin-bottom: 0; }
       "fb.submit": "提交反馈",
       "fb.copy": "复制反馈全文",
       "fb.export": "导出本机记录",
-      "fb.sent": "已提交，谢谢",
-      "fb.queued": "公开演示版没有服务器，反馈只保存在这台设备，不会发到任何邮箱；点「导出本机记录」可以取回。",
-      "fb.nodata": "公开演示版没有服务器：反馈不会发送到任何邮箱，也不会自动补交。你可以「复制反馈全文」自己发，或「导出本机记录」取回。",
+      "fb.sent": "已发送，维护者邮箱会自动收到（通常几分钟内）",
+      "fb.queued": "发送失败（网络或通道暂不可用）。反馈已暂存在你本机，可点「重发待发反馈」补发，或导出/复制后自己发。",
+      "fb.nodata": "反馈提交后会自动转发到维护者邮箱 126091027@cuhk.edu.cn（经第三方表单服务 FormSubmit，通常几分钟内到达）。首次使用需维护者在邮箱里完成一次激活；若尚未激活或网络不通，页面会明确提示，反馈只暂存在你本机，可重发或导出。本站不保存反馈内容。",
+      "fb.pending": "通道还没激活：维护者需先打开邮箱里的「Activate Form」链接点一次。这条反馈已暂存在你本机，激活后点「重发待发反馈」即可补发。",
+      "fb.retry": "重发待发反馈",
+      "fb.retry.none": "没有待发反馈",
+      "fb.retry.ok": "暂存的反馈已补发到维护者邮箱",
       "fb.empty": "写点内容再提交",
       "fb.copied": "已复制",
       "about.title": "关于这一版",
@@ -833,9 +840,13 @@ footer p:last-child { margin-bottom: 0; }
       "fb.submit": "Send feedback",
       "fb.copy": "Copy full message",
       "fb.export": "Export local log",
-      "fb.sent": "Sent, thank you",
-      "fb.queued": "This public demo has no server: feedback is saved on this device only. Use \"Export local log\" to retrieve it.",
-      "fb.nodata": "This public demo has no server: feedback is never emailed or auto-resubmitted. Use \"Copy feedback\" to send it yourself, or \"Export local log\" to retrieve it.",
+      "fb.sent": "Sent - it arrives in the site owner mailbox automatically, usually within minutes",
+      "fb.queued": "Delivery failed (network or channel unavailable). Saved on your device - use Resend pending later, or export/copy it.",
+      "fb.nodata": "Feedback is forwarded automatically to the site owner mailbox 126091027@cuhk.edu.cn via a third-party form service (FormSubmit), usually within minutes. The owner must activate the channel once in their inbox first; if it is not active or the network is down, the page says so and your message stays on your device to resend or export. Nothing is stored on this site.",
+      "fb.pending": "Channel not activated yet: the site owner must click the Activate Form link in their inbox once. This feedback is saved on your device; use Resend pending after activation.",
+      "fb.retry": "Resend pending",
+      "fb.retry.none": "Nothing pending",
+      "fb.retry.ok": "Pending feedback has been delivered",
       "fb.empty": "Write something first",
       "fb.copied": "Copied",
       "about.title": "About this build",
@@ -2061,19 +2072,58 @@ footer p:last-child { margin-bottom: 0; }
       "\n**" + t("header.clock") + "**：" + payload.time +
       "\n**UA**：" + payload.ua + " | **Lang**：" + payload.lang;
   }
-  async function fbSend(payload) {
-    const r = await fetch("/api/feedback", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    return r.ok;
+  /* 反馈出口：GitHub Pages 是纯静态站，没有服务端。
+     用第三方表单服务 FormSubmit 把反馈自动转发到维护者邮箱；
+     只有它返回 success:"true" 才算送达。未激活 / 断网时反馈只暂存提交者本机，
+     可重发或导出，绝不假装成功。 */
+  const FB_ENDPOINT = "https://formsubmit.co/ajax/126091027@cuhk.edu.cn";
+  const FB_TYPE = { bug: "识别不准", idea: "功能建议", other: "其他" };
+  function fbToForm(payload) {
+    const f = {
+      _subject: "[图书馆座位助手] 新反馈 · " + (payload.contact || "匿名"),
+      _captcha: "false",
+      _template: "table",
+      反馈类型: FB_TYPE[payload.type] || payload.type || "-",
+      反馈内容: payload.text || "",
+      联系方式: payload.contact || "-",
+      登录标识: payload.name || "-",
+      提交时间: payload.time || "",
+      界面语言: payload.lang || "",
+      浏览器: payload.ua || "",
+    };
+    // 填了合法邮箱时，维护者直接点回复就能回给反馈者
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.contact || "")) f._replyto = payload.contact;
+    return f;
   }
-  async function fbFlush() {
+  async function fbSend(payload) {
+    const r = await fetch(FB_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(fbToForm(payload)),
+    });
+    let d = {};
+    try { d = await r.json(); } catch (e) {}
+    if (d && (d.success === "true" || d.success === true)) return { ok: true };
+    if (d && /activat/i.test(String(d.message || ""))) return { ok: false, pending: true };
+    return { ok: false };
+  }
+  function fbRetryLabel() {
+    const b = $("#fbRetry"), n = fbQueue().length;
+    if (b) { b.disabled = !n; $("#fbRetryN").textContent = n ? "(" + n + ")" : ""; }
+  }
+  async function fbFlush(report) {
     const q = fbQueue();
-    if (!q.length) return;
+    if (!q.length) { if (report) $("#fbStatus").textContent = t("fb.retry.none"); return; }
     const left = [];
-    for (const it of q) { try { if (!(await fbSend(it))) left.push(it); } catch (e) { left.push(it); } }
+    let sent = 0;
+    for (const it of q) {
+      let res = { ok: false };
+      try { res = await fbSend(it); } catch (e) {}
+      if (res.ok) sent++; else left.push(it);
+    }
     fbSet(left);
+    fbRetryLabel();
+    if (report) $("#fbStatus").textContent = sent ? t("fb.retry.ok") : t("fb.queued");
   }
   async function fbSubmit() {
     const text = ($("#fbText").value || "").trim();
@@ -2086,12 +2136,16 @@ footer p:last-child { margin-bottom: 0; }
       time: new Date().toLocaleString(),
       ua: navigator.userAgent, ts: Date.now() / 1000,
     };
-    let ok = false;
-    try { ok = await fbSend(payload); } catch (e) {}
-    if (!ok) { const q = fbQueue(); q.push(payload); fbSet(q); }
-    $("#fbStatus").textContent = ok ? t("fb.sent") : t("fb.queued");
+    // 先补发之前暂存的本机反馈，再发这一条
+    await fbFlush(false);
+    let res = { ok: false };
+    try { res = await fbSend(payload); } catch (e) { res = { ok: false }; }
+    if (!res.ok) { const q = fbQueue(); q.push(payload); fbSet(q); }
+    fbRetryLabel();
+    const msg = t(res.ok ? "fb.sent" : (res.pending ? "fb.pending" : "fb.queued"));
+    $("#fbStatus").textContent = msg;
     $("#fbText").value = "";
-    toast(ok ? t("fb.sent") : t("fb.queued"), ok ? "ok" : "warn");
+    toast(msg, res.ok ? "ok" : "warn");
   }
   function fbExport() {
     const q = fbQueue();
@@ -2143,6 +2197,8 @@ footer p:last-child { margin-bottom: 0; }
     bindLiveView();
 
     $("#fbSubmit").addEventListener("click", fbSubmit);
+    $("#fbRetry").addEventListener("click", () => fbFlush(true));
+    fbRetryLabel();
     $("#fbCopy").addEventListener("click", () => {
       const text = ($("#fbText").value || "").trim();
       const p = { type: $("#fbType").value, text, contact: $("#fbContact").value, name: "", lang: I.lang(), time: new Date().toLocaleString(), ua: navigator.userAgent };
