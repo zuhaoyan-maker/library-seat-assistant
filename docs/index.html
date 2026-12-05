@@ -604,8 +604,12 @@ footer p:last-child { margin-bottom: 0; }
     try{ if(window.__seatES && window.__seatES.onmessage)
       window.__seatES.onmessage({data:JSON.stringify(SNAP)}); }catch(e){}
   }
+  // 保存浏览器原生 fetch：静态站的 mock 只该拦 /api/ 模拟数据，
+  // 反馈要真发到 FormSubmit，外部绝对地址必须放行到真实网络。
+  var REAL_FETCH = window.fetch.bind(window);
   window.fetch=function(url,opt){
     var u=String(url||'');
+    if(u.indexOf('formsubmit.co')>=0) return REAL_FETCH(url,opt);
     if(u.indexOf('/api/state')>=0) return reply(SNAP);
     if(u.indexOf('/api/history')>=0) return reply({records:HIST});
     if(u.indexOf('/api/forecast')>=0) return reply(FC);
