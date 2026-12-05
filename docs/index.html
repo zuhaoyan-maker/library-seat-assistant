@@ -503,7 +503,7 @@ footer p:last-child { margin-bottom: 0; }
       <button class="btn ok" id="btnUpload" data-i18n="src.upload.btn">上传并分析</button>
       <p class="status" id="uploadStatus"></p>
 
-      <div class="divider"></div>
+      <div style="display:none"><div class="divider"></div>
       <h4 data-i18n="src.camera.title">摄像头接口</h4>
       <p class="hint" data-i18n="src.camera.hint"></p>
       <div class="fld"><select id="cameraSel"></select></div>
@@ -528,10 +528,11 @@ footer p:last-child { margin-bottom: 0; }
       <div class="divider"></div>
       <h4 data-i18n="src.view.title">实时画面（管理员）</h4>
       <p class="hint" data-i18n="src.view.hint"></p>
-      <label class="switch"><input type="checkbox" id="viewChk"><span data-i18n="src.view.static": "静态演示版没有实时画面，可在「录像分析」页上传视频本机分析",
-      "src.view.toggle"></span></label>
+      <label class="switch"><input type="checkbox" id="viewChk"><span data-i18n="src.view.toggle"></span></label>
       <div class="live-frame hidden" id="liveFrame"><img id="liveImg" alt="live frame"></div>
-      <p class="status" id="viewStatus"></p>
+      <p class="status" id="viewStatus"></p></div>
+      <div class="divider"></div>
+      <p class="hint" data-i18n="src.noCam.note"></p>
     </div>
 
     <div class="tabpane" id="pane-pref">
@@ -663,6 +664,8 @@ footer p:last-child { margin-bottom: 0; }
       "src.camera.phone.stop": "停止本机分析",
       "src.camera.phone.hint": "手机摄像头画面只在这台设备的浏览器里处理，不会上传。局域网 http 下浏览器会禁用摄像头，需要 HTTPS 或 localhost。",
       "src.view.title": "实时画面（管理员）",
+      "src.view.static": "静态演示版没有实时画面，可在「录像分析」页上传视频本机分析",
+      "src.noCam.note": "公开版只展示一段真实录像的分析结果，摄像头与实时画面未接入。到「录像分析」页查看时间线，或在那里上传自己的录像。",
       "src.view.toggle": "显示当前画面",
       "src.view.hint": "画面接口只对本机或带访问口令的设备开放，默认关闭。",
       "src.view.none": "拿不到画面，检查相机或访问口令",
@@ -756,6 +759,7 @@ footer p:last-child { margin-bottom: 0; }
       "src.camera.phone.hint": "Phone camera frames stay in this browser, nothing is uploaded. Browsers block camera access on LAN http, use HTTPS or localhost.",
       "src.view.title": "Live frame (admin)",
       "src.view.static": "Static demo: no live camera. Upload a video on the Analysis page instead",
+      "src.noCam.note": "This public build shows one recorded video only. Camera sources and live view are not connected. Open the Analysis page for the timeline, or upload your own clip there.",
       "src.view.toggle": "Show current frame",
       "src.view.hint": "Frame endpoint is local-only or needs the access code, off by default.",
       "src.view.none": "No frame available, check the camera or access code",
