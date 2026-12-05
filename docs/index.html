@@ -1,0 +1,2094 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f8fafc">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="座位助手">
+<title data-i18n="app.title">现在有空位吗</title>
+
+
+
+<style>
+:root {
+  --res: #2563eb;
+  --res-bg: #dbeafe;
+  --free: #16a34a;
+  --free-bg: #dcfce7;
+  --occ: #e11d48;
+  --occ-bg: #ffe4e6;
+  --away: #d97706;
+  --away-bg: #fef3c7;
+  --unk: #64748b;
+  --unk-bg: #e2e8f0;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --bg: #f8fafc;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+body {
+  margin: 0;
+  padding: 0 14px 40px;
+  max-width: 760px;
+  margin-inline: auto;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC",
+    "Segoe UI", system-ui, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 { margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+h2 { font-size: 15px; color: var(--muted); font-weight: 600; margin-bottom: 10px; }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+
+/* ---------- 头部 ---------- */
+.top {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 2px 12px;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand h1 { font-size: 19px; }
+.brand p { margin: 0; font-size: 12.5px; color: var(--muted); }
+
+.live {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: #cbd5e1; flex: none;
+  box-shadow: 0 0 0 4px rgba(203, 213, 225, 0.25);
+}
+.live.on { background: var(--free); box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.18); animation: pulse 2.4s infinite; }
+.live.warn { background: #f59e0b; box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.18); }
+.live.off { background: #ef4444; box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.18); }
+@keyframes pulse { 50% { opacity: 0.45; } }
+
+.badge {
+  font-size: 11.5px; padding: 4px 9px; border-radius: 999px;
+  background: #eef2f7; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 告警 ---------- */
+.alert {
+  background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412;
+  padding: 10px 12px; border-radius: 12px; font-size: 13.5px;
+  margin-bottom: 12px;
+}
+.alert strong { font-weight: 650; }
+
+/* ---------- 建议条 ---------- */
+.advice {
+  background: #fff; border: 1px solid var(--line); border-radius: 16px;
+  padding: 14px 16px; margin-bottom: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.advice-main { font-size: 17px; font-weight: 650; }
+.advice-sub { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.advice.good { background: linear-gradient(180deg, #f0fdf4, #fff); border-color: #bbf7d0; }
+.advice.warn { background: linear-gradient(180deg, #fef2f2, #fff); border-color: #fecaca; }
+
+/* ---------- 统计 ---------- */
+.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 16px; }
+.stat {
+  background: #fff; border: 1px solid var(--line); border-radius: 13px;
+  padding: 9px 4px; text-align: center;
+}
+.stat b { display: block; font-size: 21px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.stat span { font-size: 11.5px; color: var(--muted); }
+.s-free b { color: var(--free); }
+.s-res b { color: var(--res); }
+.s-occ b { color: var(--occ); }
+.s-away b { color: var(--away); }
+.s-unk b { color: var(--unk); }
+
+/* ---------- 座位网格 ---------- */
+.grid-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.legend { display: flex; align-items: center; gap: 10px; font-size: 11.5px; color: var(--muted); }
+.k { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-right: 3px; }
+.k.free { background: var(--free); }
+.k.res { background: var(--res); }
+.k.occ { background: var(--occ); }
+.k.away { background: var(--away); }
+.k.unk { background: var(--unk); }
+
+.grid { margin-bottom: 22px; }
+.seat-grid { display: grid; gap: 8px; }
+.group-row { display: flex; gap: 14px; align-items: flex-start; }
+.group-row + .group-row { margin-top: 15px; }
+.group-row > .group { flex: 1 1 0; min-width: 0; }
+.group-title {
+  font-size: 12px; font-weight: 600; color: var(--muted);
+  margin: 0 0 6px 2px; letter-spacing: 0.02em;
+}
+
+.seat {
+  appearance: none; border: 1px solid transparent; cursor: pointer;
+  border-radius: 13px; padding: 10px 4px 9px;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  font-family: inherit; color: inherit;
+  transition: transform 0.12s ease, background-color 0.2s ease, border-color 0.2s;
+  min-height: 74px; justify-content: center;
+  position: relative; overflow: hidden;
+}
+.seat:active { transform: scale(0.96); }
+
+.sid { font-size: 14px; font-weight: 650; letter-spacing: 0.01em; }
+.st { font-size: 11px; font-weight: 600; }
+.ago { font-size: 10px; opacity: 0.66; font-variant-numeric: tabular-nums; }
+
+.seat[data-state="free"] { background: var(--free-bg); border-color: #bbf7d0; color: #14532d; }
+.seat[data-state="reserved"] { background: var(--res-bg); border-color: #bfdbfe; color: #1e3a8a; }
+.seat[data-state="occupied"] { background: var(--occ-bg); border-color: #fecdd3; color: #881337; }
+.seat[data-state="away"] { background: var(--away-bg); border-color: #fde68a; color: #78350f; }
+.seat[data-state="unknown"] {
+  color: #475569; border-color: var(--line);
+  background-image: repeating-linear-gradient(45deg, #e2e8f0 0 6px, #eef2f7 6px 12px);
+}
+.seat.conflict::after {
+  content: "!"; position: absolute; top: 4px; right: 5px;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: #f59e0b; color: #fff; font-size: 9px; font-weight: 700;
+  line-height: 12px; text-align: center;
+}
+.seat.corrected {
+  outline: 2px dashed rgba(15, 23, 42, 0.28);
+  outline-offset: -3px;
+}
+.seat .bar { display: none; }
+.seat[data-state="reserved"] .bar {
+  display: block; position: absolute; left: 0; bottom: 0; height: 3px;
+  width: var(--p, 100%); background: var(--res); opacity: 0.55;
+  transition: width 1s linear;
+}
+
+/* ---------- 卡片区 ---------- */
+.card {
+  background: #fff; border: 1px solid var(--line); border-radius: 16px;
+  padding: 14px 16px; margin-bottom: 12px;
+}
+.fc { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.fc::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; min-width: 74px; background: #f8fafc; border: 1px solid var(--line);
+  border-radius: 12px; padding: 9px 10px;
+}
+.chip .t { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chip .v { font-size: 16px; font-weight: 650; }
+.chip .p { font-size: 10.5px; color: var(--free); font-weight: 600; }
+.chip.now { background: #f0fdf4; border-color: #bbf7d0; }
+
+canvas { width: 100%; display: block; }
+
+/* ---------- 底部 ---------- */
+footer {
+  margin-top: 8px; padding: 14px 16px; border-radius: 16px;
+  background: #f1f5f9; font-size: 12.5px; color: #475569;
+}
+footer p { margin: 0 0 6px; }
+footer p:last-child { margin-bottom: 0; }
+
+/* ---------- 纠错弹层 ---------- */
+.sheet {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.42);
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 16px; z-index: 20; backdrop-filter: blur(2px);
+}
+.sheet.hidden, .hidden { display: none !important; }
+.sheet-box {
+  background: #fff; border-radius: 18px; padding: 18px; width: 100%; max-width: 420px;
+  animation: rise 0.18s ease;
+}
+@keyframes rise { from { transform: translateY(14px); opacity: 0.6; } }
+.sheet-box h3 { font-size: 17px; }
+.sheet-box p { margin: 6px 0; }
+.sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 8px; }
+.reserve-box { margin: 10px 0 6px; }
+.resv-line {
+  background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af;
+  border-radius: 10px; padding: 9px 11px; font-size: 13px; margin-bottom: 8px;
+}
+.corr-line {
+  background: #f8fafc; border: 1px dashed #cbd5e1; color: #475569;
+  border-radius: 10px; padding: 8px 11px; font-size: 12.5px;
+  margin-bottom: 8px;
+}
+.resv-warn {
+  background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+  border-radius: 10px; padding: 8px 11px; font-size: 12.5px;
+  margin-bottom: 8px;
+}
+.small-btn { padding: 8px 12px; font-size: 13px; }
+.btn {
+  appearance: none; border: 1px solid var(--line); background: #f8fafc; color: var(--ink);
+  border-radius: 11px; padding: 11px 12px; font-size: 14px; font-weight: 600;
+  font-family: inherit; cursor: pointer;
+}
+.btn:active { background: #eef2f7; }
+.btn.ghost { width: 100%; background: #fff; color: var(--muted); font-weight: 500; }
+.btn.ok { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
+
+/* 剩不到 2 分钟：变红 + 呼吸闪烁 */
+.seat.urgent .ago {
+  color: #dc2626; font-weight: 700;
+  /* 闪的是红色的深浅，不是透明度 —— 半透明会让红字发灰、看不清 */
+  animation: urgentBlink 1s ease-in-out infinite;
+}
+.seat.urgent .bar { background: #dc2626; }
+@keyframes urgentBlink { 50% { color: #f87171; } }
+
+/* ---------- 轻提示 ---------- */
+.toast {
+  position: fixed; left: 50%; bottom: 26px;
+  transform: translate(-50%, 10px);
+  background: #0f172a; color: #fff;
+  padding: 11px 16px; border-radius: 12px;
+  font-size: 13.5px; line-height: 1.4; text-align: center;
+  max-width: 86vw; z-index: 40; opacity: 0; pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.ok { background: #166534; }
+.toast.err { background: #9f1239; }
+
+/* ---------- 标定页 ---------- */
+.cal-wrap { display: grid; gap: 12px; }
+.cal-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.cal-bar .btn { padding: 8px 12px; font-size: 13px; }
+.stage {
+  position: relative; background: #0f172a; border-radius: 14px; overflow: hidden;
+  min-height: 200px; display: flex; align-items: center; justify-content: center;
+}
+.stage canvas { max-width: 100%; height: auto; display: block; cursor: crosshair; }
+.stage .msg { color: #94a3b8; font-size: 13px; padding: 40px 16px; text-align: center; }
+.seat-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: #f1f5f9; border-radius: 8px; padding: 5px 8px; font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.tag button { border: 0; background: none; color: #94a3b8; cursor: pointer; font-size: 13px; padding: 0 2px; }
+.scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; }
+.score {
+  background: #f8fafc; border: 1px solid var(--line); border-radius: 9px;
+  padding: 5px 8px; font-size: 12px; display: flex; justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.score.hot { background: #ffe4e6; border-color: #fecdd3; }
+
+/* ================= 增量功能：顶部工具、偏好区域、抽屉 ================= */
+/* 原有响应式规则保持不变，下面只补新增控件的样式 */
+.top-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.clock { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbtn {
+  font-size: 11.5px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line);
+  background: #eef2f7; color: var(--muted); font: inherit; cursor: pointer; white-space: nowrap;
+}
+.tbtn:hover { filter: brightness(.96); }
+.tbtn.primary { background: var(--res); border-color: transparent; color: #fff; }
+
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.card-head h2 { margin-bottom: 0; }
+.pref-chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 10px; }
+.pref-chip {
+  font: inherit; font-size: 12.5px; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: #fff; color: var(--muted); cursor: pointer;
+}
+.pref-chip.on { background: var(--res-bg); border-color: transparent; color: var(--res); font-weight: 600; }
+.pref-result { font-size: 13.5px; color: var(--ink); margin-bottom: 10px; min-height: 20px; }
+.pref-result b { color: var(--free); font-variant-numeric: tabular-nums; }
+.pref-warm { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+
+/* 抽屉 */
+.drawer { position: fixed; inset: 0; z-index: 70; background: rgba(15,23,42,.42); display: flex; justify-content: flex-end; }
+.drawer-box {
+  width: min(390px, 100vw); height: 100%; background: #fff; overflow-y: auto;
+  box-shadow: -12px 0 40px rgba(15,23,42,.18); padding: 16px 18px 32px;
+  animation: slideIn .22s ease-out;
+}
+@keyframes slideIn { from { transform: translateX(28px); opacity: .6; } to { transform: translateX(0); opacity: 1; } }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.drawer-head h3 { font-size: 16px; }
+.drawer-head .x { border: 0; background: none; font-size: 24px; line-height: 1; color: var(--muted); cursor: pointer; padding: 0 4px; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.tab {
+  font: inherit; font-size: 12.5px; padding: 8px 10px; border: 0; background: none;
+  color: var(--muted); cursor: pointer; white-space: nowrap; border-bottom: 2px solid transparent;
+}
+.tab.on { color: var(--res); border-bottom-color: var(--res); font-weight: 600; }
+.tabpane { display: none; }
+.tabpane.on { display: block; }
+.tabpane h4 { font-size: 13.5px; margin: 4px 0 6px; }
+.hint { font-size: 12px; color: var(--muted); margin: 0 0 10px; line-height: 1.6; }
+.status { font-size: 12px; color: var(--muted); margin: 8px 0 0; line-height: 1.6; word-break: break-all; }
+.divider { height: 1px; background: var(--line); margin: 16px 0; }
+.fld { margin-bottom: 10px; }
+.fld label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.fld input, .fld select, .fld textarea {
+  width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line);
+  background: #f8fafc; color: var(--ink); font: inherit; font-size: 13px; outline: none;
+}
+.fld input:focus, .fld select:focus, .fld textarea:focus { border-color: var(--res); }
+.fld input[type=file] { padding: 7px; font-size: 12px; }
+.fld textarea { resize: vertical; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.row2 .btn { font-size: 12.5px; padding: 9px 8px; }
+.switch { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); cursor: pointer; }
+.switch input { width: 16px; height: 16px; accent-color: var(--res); }
+.live-frame { margin-top: 10px; border-radius: 12px; overflow: hidden; background: #0f172a; }
+.live-frame img { display: block; width: 100%; height: auto; }
+.phone-view { margin-top: 10px; border-radius: 12px; overflow: hidden; background: #0f172a; padding: 8px; }
+.phone-view video { display: none; }
+.phone-view canvas { display: block; width: 100%; height: auto; border-radius: 8px; opacity: .9; }
+.phone-read { color: #cbd5e1; font-size: 12px; margin-top: 6px; line-height: 1.6; }
+.fb-fab {
+  position: fixed; right: 16px; bottom: 18px; z-index: 60; width: 44px; height: 44px;
+  border-radius: 16px; border: 1px solid var(--line); background: #fff; color: var(--res);
+  box-shadow: 0 6px 20px rgba(15,23,42,.14); font-size: 18px; cursor: pointer;
+}
+.fb-fab:hover { transform: translateY(-2px); }
+
+@media (max-width: 760px) {
+  .top-tools { gap: 5px; }
+  .clock { display: none; }
+  .tbtn { font-size: 11px; padding: 4px 7px; }
+  .drawer { align-items: flex-end; }
+  .drawer-box {
+    width: 100%; height: min(86vh, 720px); border-radius: 20px 20px 0 0;
+    animation: slideUp .22s ease-out; padding-bottom: 40px;
+  }
+  @keyframes slideUp { from { transform: translateY(30px); opacity: .6; } to { transform: translateY(0); opacity: 1; } }
+  .row2 { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 761px) { .clock { display: inline; } }
+
+/* 主界面上传入口，提到台面上 */
+#btnQuickUpload{border-color:#2f6fed;color:#2f6fed;font-weight:600}
+
+</style>
+</head>
+<body>
+<div style="position:sticky;top:0;z-index:99;background:#fff7ed;color:#9a3412;padding:8px 14px;font-size:12.5px;border-bottom:1px solid #fed7aa">渲染快照：数据来自内置模拟层，控件都能点。真实运行请执行 <code>python run.py --source none --admin-token seat2026</code>。</div>
+
+<header class="top">
+  <div class="brand">
+    <span class="live" id="live" aria-hidden="true"></span>
+    <div>
+      <h1 id="room">自习室</h1>
+      <p id="sub" data-i18n="header.sub">实时座位</p>
+    </div>
+  </div>
+  <div class="top-tools">
+    <span class="clock" id="clock" data-i18n-title="header.clock">--:--:--</span>
+    <button class="badge" id="btnReplay" style="display:none;cursor:pointer;border:0;font:inherit" data-i18n="header.replay">重播</button>
+    <div class="badge" id="mode">—</div>
+    <button class="tbtn" id="btnLang" data-i18n="header.lang">EN</button>
+    <button class="tbtn" id="btnLogin" data-i18n="header.login">登录</button>
+    <button class="tbtn" id="btnQuickUpload" data-i18n="header.upload">上传录像</button>
+    <button class="tbtn" id="btnToAnalysis" data-i18n="header.analysis">录像分析</button>
+  <button class="tbtn primary" id="btnTools" data-i18n="header.tools">工具</button>
+  </div>
+</header>
+
+<div class="alert hidden" id="alert" role="status"></div>
+
+<section class="advice" id="advice">
+  <div class="advice-main" id="adviceText">连接中…</div>
+  <div class="advice-sub" id="adviceSub"></div>
+</section>
+
+<section class="stats" aria-label="座位统计">
+  <div class="stat s-free"><b id="nFree">-</b><span data-i18n="stats.free">空闲</span></div>
+  <div class="stat s-res"><b id="nRes">-</b><span data-i18n="stats.res">预约</span></div>
+  <div class="stat s-occ"><b id="nOcc">-</b><span data-i18n="stats.occ">在用</span></div>
+  <div class="stat s-away"><b id="nAway">-</b><span data-i18n="stats.away">暂离</span></div>
+  <div class="stat s-unk"><b id="nUnk">-</b><span data-i18n="stats.unk">未知</span></div>
+</section>
+
+<main>
+  <div class="grid-head">
+    <h2 data-i18n="seats.title">座位</h2>
+    <div class="legend">
+      <i class="k free"></i><span data-i18n="legend.free">空</span>
+      <i class="k res"></i><span data-i18n="legend.res">预约</span>
+      <i class="k occ"></i><span data-i18n="legend.occ">占用</span>
+      <i class="k away"></i><span data-i18n="legend.away">暂离</span>
+      <i class="k unk"></i><span data-i18n="legend.unk">未知</span>
+    </div>
+  </div>
+  <div class="grid" id="grid" aria-live="polite"></div>
+</main>
+
+<section class="card">
+  <h2 data-i18n="forecast.title">接下来几小时</h2>
+  <div class="fc" id="fc"><span class="muted">加载中…</span></div>
+</section>
+
+<section class="card" id="prefCard">
+  <div class="card-head">
+    <h2 data-i18n="pref.title">我常坐的区域</h2>
+    <span class="muted small" data-i18n="pref.hint">选一块区域，看看它什么时候容易有座</span>
+  </div>
+  <div class="pref-chips" id="prefChips"></div>
+  <div class="pref-result" id="prefResult"></div>
+  <div class="fc" id="prefTimes"></div>
+</section>
+
+<section class="card">
+  <h2 data-i18n="trend.title">最近一小时</h2>
+  <canvas id="spark" height="90"></canvas>
+  <p class="muted small" id="sparkNote" data-i18n="trend.note">每个点代表当时有多少个空位</p>
+</section>
+
+<footer>
+  <p><strong data-i18n="privacy.title">关于隐私</strong></p>
+  <p data-i18n="privacy.body">本系统只统计"座位有没有人"，画面在设备本地处理，不上传、不保存、不识别任何人脸。
+     如在现场看到摄像头，它只对着桌面和椅面。</p>
+  <p class="muted small" data-i18n="privacy.report">发现不准？点任意座位帮我们纠错，这会直接改进识别。</p>
+</footer>
+
+<div class="sheet hidden" id="sheet" role="dialog" aria-modal="true">
+  <div class="sheet-box">
+    <h3 id="sheetTitle">A1</h3>
+    <p class="muted small" id="sheetMeta"></p>
+    <div id="sheetReserve" class="reserve-box"></div>
+    <p class="small" data-i18n="sheet.q">这个座位现在实际情况是？</p>
+    <div class="sheet-actions">
+      <button class="btn" data-says="person" data-i18n="sheet.person">有人</button>
+      <button class="btn" data-says="empty" data-i18n="sheet.empty">没人</button>
+    </div>
+    <button class="btn ghost" id="sheetClose" data-i18n="sheet.close">关闭</button>
+  </div>
+</div>
+
+<!-- 登录 -->
+<div class="sheet hidden" id="loginSheet" role="dialog" aria-modal="true">
+  <div class="sheet-box">
+    <h3 data-i18n="login.title">登录</h3>
+    <p class="muted small" data-i18n="login.hint"></p>
+    <div class="fld"><label data-i18n="login.name">昵称</label>
+      <input id="loginName" data-i18n-ph="login.name.ph" autocomplete="off"></div>
+    <div class="fld"><label data-i18n="login.code">访问口令（可留空）</label>
+      <input id="loginCode" type="password" data-i18n-ph="login.code.ph" autocomplete="off"></div>
+    <button class="btn ok" id="loginSubmit" data-i18n="login.submit">登录</button>
+    <button class="btn ghost hidden" id="loginOut" data-i18n="login.out">退出登录</button>
+    <button class="btn ghost" id="loginClose" data-i18n="common.close">关闭</button>
+  </div>
+</div>
+
+<!-- 工具抽屉 -->
+<div class="drawer hidden" id="drawer" role="dialog" aria-modal="true">
+  <div class="drawer-box">
+    <div class="drawer-head">
+      <h3 data-i18n="tool.title">工具与设置</h3>
+      <button class="x" id="drawerClose" aria-label="close">×</button>
+    </div>
+    <div class="tabs">
+      <button class="tab on" data-tab="source" data-i18n="tab.source">数据源</button>
+      <button class="tab" data-tab="pref" data-i18n="tab.pref">偏好</button>
+      <button class="tab" data-tab="fb" data-i18n="tab.fb">反馈</button>
+      <button class="tab" data-tab="about" data-i18n="tab.about">关于</button>
+    </div>
+
+    <div class="tabpane on" id="pane-source">
+      <h4 data-i18n="src.upload.title">上传录像分析</h4>
+      <p class="hint" data-i18n="src.upload.hint"></p>
+      <div class="fld"><label data-i18n="src.upload.pick"></label>
+        <input type="file" id="videoFile" accept="video/*,.mp4,.mov,.m4v,.avi,.mkv,.webm"></div>
+      <button class="btn ok" id="btnUpload" data-i18n="src.upload.btn">上传并分析</button>
+      <p class="status" id="uploadStatus"></p>
+
+      <div class="divider"></div>
+      <h4 data-i18n="src.camera.title">摄像头接口</h4>
+      <p class="hint" data-i18n="src.camera.hint"></p>
+      <div class="fld"><select id="cameraSel"></select></div>
+      <div class="fld"><label data-i18n="src.camera.rtsp"></label>
+        <input id="rtspInput" data-i18n-ph="src.camera.rtsp.ph" autocomplete="off"></div>
+      <button class="btn" id="btnSwitchCam" data-i18n="src.camera.apply">切换并实时分析</button>
+      <div class="row2" style="margin-top:8px">
+        <button class="btn" id="btnReplay2" data-i18n="src.replay">从头重播</button>
+        <button class="btn" id="btnRef" data-i18n="src.refresh">重新拍空镜</button>
+      </div>
+
+      <div class="divider"></div>
+      <h4 data-i18n="src.camera.phone">用这台手机的摄像头</h4>
+      <p class="hint" data-i18n="src.camera.phone.hint"></p>
+      <button class="btn" id="btnPhoneCam" data-i18n="src.camera.phone.start">开启本机分析</button>
+      <div class="phone-view hidden" id="phoneView">
+        <video id="phoneVideo" playsinline muted></video>
+        <canvas id="phoneCanvas" width="320" height="180"></canvas>
+        <div class="phone-read" id="phoneRead"></div>
+      </div>
+
+      <div class="divider"></div>
+      <h4 data-i18n="src.view.title">实时画面（管理员）</h4>
+      <p class="hint" data-i18n="src.view.hint"></p>
+      <label class="switch"><input type="checkbox" id="viewChk"><span data-i18n="src.view.static": "静态演示版没有实时画面，可在「录像分析」页上传视频本机分析",
+      "src.view.toggle"></span></label>
+      <div class="live-frame hidden" id="liveFrame"><img id="liveImg" alt="live frame"></div>
+      <p class="status" id="viewStatus"></p>
+    </div>
+
+    <div class="tabpane" id="pane-pref">
+      <h4 data-i18n="login.title">登录</h4>
+      <p class="status" id="acctStatus"></p>
+      <button class="btn" id="btnLogin2" data-i18n="header.login">登录</button>
+      <div class="divider"></div>
+      <h4 data-i18n="pref.title">我常坐的区域</h4>
+      <p class="hint" data-i18n="pref.hint"></p>
+      <div class="pref-chips" id="prefChips2"></div>
+      <div class="divider"></div>
+      <h4>EN / 中文</h4>
+      <button class="btn" id="btnLang2" data-i18n="header.lang">EN</button>
+    </div>
+
+    <div class="tabpane" id="pane-fb">
+      <h4 data-i18n="fb.title">意见反馈</h4>
+      <div class="fld"><label data-i18n="fb.type"></label>
+        <select id="fbType">
+          <option value="bug" data-i18n="fb.type.bug">识别不准</option>
+          <option value="idea" data-i18n="fb.type.idea">功能建议</option>
+          <option value="other" data-i18n="fb.type.other">其他</option>
+        </select></div>
+      <div class="fld"><label data-i18n="fb.text"></label>
+        <textarea id="fbText" rows="4" data-i18n-ph="fb.text.ph"></textarea></div>
+      <div class="fld"><label data-i18n="fb.contact"></label>
+        <input id="fbContact" data-i18n-ph="fb.contact.ph" autocomplete="off"></div>
+      <button class="btn ok" id="fbSubmit" data-i18n="fb.submit">提交反馈</button>
+      <div class="row2" style="margin-top:8px">
+        <button class="btn" id="fbCopy" data-i18n="fb.copy">复制反馈全文</button>
+        <button class="btn" id="fbExport" data-i18n="fb.export">导出本机记录</button>
+      </div>
+      <p class="status" id="fbStatus"></p>
+    </div>
+
+    <div class="tabpane" id="pane-about">
+      <h4 data-i18n="about.title">关于这一版</h4>
+      <p class="hint" data-i18n="about.pwa.hint"></p>
+      <button class="btn" id="btnPwa" data-i18n="about.pwa">添加到主屏幕</button>
+      <div class="divider"></div>
+      <p class="hint" data-i18n="about.phone.hint"></p>
+      <button class="btn" id="btnCopyUrl" data-i18n="about.copy">复制当前地址</button>
+      <p class="status" id="aboutStatus"></p>
+    </div>
+  </div>
+</div>
+
+<button class="fb-fab" id="fbFab" aria-label="feedback">✎</button>
+
+<script>
+(function(){
+  var SNAP={"room": "三楼自习室", "layout": {"groups": [{"title": "隔断位", "cols": 7, "row": 0, "seat_ids": ["C1", "C2", "C3", "C4", "C5", "C6", "C7"]}, {"title": "A 桌", "cols": 2, "row": 1, "seat_ids": ["A1", "A2", "A3", "A4"]}, {"title": "B 桌", "cols": 2, "row": 1, "seat_ids": ["B1", "B2", "B3", "B4"]}], "cols": 7, "aisle_after": 0}, "seats": [{"id": "C1", "label": "1", "state": "free", "updated": 1796484020.3998992, "tags": []}, {"id": "C2", "label": "2", "state": "free", "updated": 1796484020.3998992, "tags": []}, {"id": "C3", "label": "3", "state": "free", "updated": 1796484020.3998992, "tags": []}, {"id": "C4", "label": "4", "state": "free", "updated": 1796484020.3998992, "tags": []}, {"id": "C5", "label": "5", "state": "free", "updated": 1796484020.3998992, "tags": []}, {"id": "C6", "label": "6", "state": "free", "updated": 1796484020.3998992, "tags": []}, {"id": "C7", "label": "7", "state": "free", "updated": 1796484020.3998992, "tags": []}, {"id": "A1", "label": "A1", "state": "free", "updated": 1796484020.3998992, "tags": []}, {"id": "A2", "label": "A2", "state": "occupied", "updated": 1796484020.3998992, "tags": []}, {"id": "A3", "label": "A3", "state": "occupied", "updated": 1796484020.3998992, "tags": []}, {"id": "A4", "label": "A4", "state": "occupied", "updated": 1796484020.3998992, "tags": []}, {"id": "B1", "label": "B1", "state": "occupied", "updated": 1796484020.3998992, "tags": []}, {"id": "B2", "label": "B2", "state": "away", "updated": 1796484020.3998992, "tags": []}, {"id": "B3", "label": "B3", "state": "away", "updated": 1796484020.3998992, "tags": []}, {"id": "B4", "label": "B4", "state": "away", "updated": 1796484020.3998992, "tags": []}], "summary": {"free": 8, "reserved": 0, "occupied": 4, "away": 3, "unknown": 0, "total": 15}, "mode": "diff", "camera": "ok", "source": "摄像头 0", "advice": {"level": "good", "text": "现在空位充足，可以直接来", "free": 8, "total": 15, "unknown": 0}, "fast": false, "ended": false, "scene_drift": 0.02}, HIST=[{"ts": 1796480510.3998992, "free": 6, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796480570.3998992, "free": 7, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796480630.3998992, "free": 8, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796480690.3998992, "free": 9, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796480750.3998992, "free": 10, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796480810.3998992, "free": 6, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796480870.3998992, "free": 7, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796480930.3998992, "free": 8, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796480990.3998992, "free": 9, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481050.3998992, "free": 10, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481110.3998992, "free": 6, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481170.3998992, "free": 7, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481230.3998992, "free": 8, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481290.3998992, "free": 9, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481350.3998992, "free": 10, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481410.3998992, "free": 6, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481470.3998992, "free": 7, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481530.3998992, "free": 8, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481590.3998992, "free": 9, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481650.3998992, "free": 10, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481710.3998992, "free": 6, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481770.3998992, "free": 7, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481830.3998992, "free": 8, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481890.3998992, "free": 9, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796481950.3998992, "free": 10, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482010.3998992, "free": 6, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482070.3998992, "free": 7, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482130.3998992, "free": 8, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482190.3998992, "free": 9, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482250.3998992, "free": 10, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482310.3998992, "free": 6, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482370.3998992, "free": 7, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482430.3998992, "free": 8, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482490.3998992, "free": 9, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482550.3998992, "free": 10, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482610.3998992, "free": 6, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482670.3998992, "free": 7, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482730.3998992, "free": 8, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482790.3998992, "free": 9, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482850.3998992, "free": 10, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482910.3998992, "free": 6, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796482970.3998992, "free": 7, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483030.3998992, "free": 8, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483090.3998992, "free": 9, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483150.3998992, "free": 10, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483210.3998992, "free": 6, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483270.3998992, "free": 7, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483330.3998992, "free": 8, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483390.3998992, "free": 9, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483450.3998992, "free": 10, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483510.3998992, "free": 6, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483570.3998992, "free": 7, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483630.3998992, "free": 8, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483690.3998992, "free": 9, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483750.3998992, "free": 10, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483810.3998992, "free": 6, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483870.3998992, "free": 7, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483930.3998992, "free": 8, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796483990.3998992, "free": 9, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}, {"ts": 1796484050.3998992, "free": 10, "occupied": 5, "away": 2, "unknown": 0, "total": 15, "by_seat": {"C1": "free", "C2": "free", "C3": "free", "C4": "free", "C5": "free", "C6": "free", "C7": "free", "A1": "free", "A2": "occupied", "A3": "occupied", "A4": "occupied", "B1": "occupied", "B2": "away", "B3": "away", "B4": "away"}}], FC={"status": "ok", "days": 5, "hours": 3, "points": [{"iso": "14:00", "pred_free": 7.0, "p_find": 0.8}, {"iso": "14:30", "pred_free": 6.6, "p_find": 0.75}, {"iso": "15:00", "pred_free": 6.2, "p_find": 0.7000000000000001}, {"iso": "15:30", "pred_free": 5.8, "p_find": 0.65}, {"iso": "16:00", "pred_free": 5.4, "p_find": 0.6000000000000001}, {"iso": "16:30", "pred_free": 5.0, "p_find": 0.55}], "points_now": {"free": 8, "total": 15}}, PREF={"status": "ok", "seats": ["C1", "C2", "C3", "C4", "C5", "C6", "C7"], "total": 7, "current_free": 4, "days": 5, "points": [{"iso": "14:00", "expected_free": 2.5, "p_find": 0.55}, {"iso": "14:30", "expected_free": 2.7, "p_find": 0.6100000000000001}, {"iso": "15:00", "expected_free": 2.9, "p_find": 0.67}, {"iso": "15:30", "expected_free": 3.1, "p_find": 0.73}, {"iso": "16:00", "expected_free": 3.3, "p_find": 0.79}, {"iso": "16:30", "expected_free": 3.5, "p_find": 0.8500000000000001}], "best": {"iso": "16:30", "p_find": 0.85}, "message": ""}, SRCS={"sources": [{"value": "0", "label": "摄像头 0"}, {"value": "1", "label": "摄像头 1"}, {"value": "2", "label": "摄像头 2"}, {"value": "3", "label": "摄像头 3"}, {"value": "rtsp", "label": "RTSP 网络相机"}], "current": "0"}, SM={"room": "三楼自习室", "layout": {"groups": [{"title": "隔断位", "cols": 7, "row": 0, "seat_ids": ["C1", "C2", "C3", "C4", "C5", "C6", "C7"]}, {"title": "A 桌", "cols": 2, "row": 1, "seat_ids": ["A1", "A2", "A3", "A4"]}, {"title": "B 桌", "cols": 2, "row": 1, "seat_ids": ["B1", "B2", "B3", "B4"]}], "cols": 7, "aisle_after": 0}, "updated": 1796484050.3998992, "seats": [{"id": "C1", "label": "1", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}, {"id": "C2", "label": "2", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}, {"id": "C3", "label": "3", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}, {"id": "C4", "label": "4", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}, {"id": "C5", "label": "5", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}, {"id": "C6", "label": "6", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}, {"id": "C7", "label": "7", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}, {"id": "A1", "label": "A1", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}, {"id": "A2", "label": "A2", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}, {"id": "A3", "label": "A3", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}, {"id": "A4", "label": "A4", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}, {"id": "B1", "label": "B1", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}, {"id": "B2", "label": "B2", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}, {"id": "B3", "label": "B3", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}, {"id": "B4", "label": "B4", "tags": [], "polygon": [[0.1, 0.1], [0.2, 0.1], [0.2, 0.3], [0.1, 0.3]]}], "is_admin": true};
+  function reply(obj, ok){ return Promise.resolve({ok: ok!==false, status: ok===false?404:200,
+    json: function(){ return Promise.resolve(obj||{}); }}); }
+  window.fetch=function(url,opt){
+    var u=String(url||'');
+    if(u.indexOf('/api/state')>=0) return reply(SNAP);
+    if(u.indexOf('/api/history')>=0) return reply({records:HIST});
+    if(u.indexOf('/api/forecast')>=0) return reply(FC);
+    if(u.indexOf('/api/preference')>=0) return reply(PREF);
+    if(u.indexOf('/api/sources')>=0) return reply(SRCS);
+    if(u.indexOf('/api/seatmap')>=0) return reply(SM);
+    if(u.indexOf('/api/advice')>=0) return reply(SNAP.advice);
+    if(opt && String(opt.method).toUpperCase()==='POST') return reply({ok:true,status:'ok',file:'demo.mp4'});
+    return reply({}, false);
+  };
+  window.EventSource=function(){
+    var self=this;
+    setTimeout(function(){
+      if(self.onopen) self.onopen();
+      if(self.onmessage) self.onmessage({data:JSON.stringify(SNAP)});
+    },80);
+    this.close=function(){};
+  };
+})();
+</script>
+<script>/* 中英文切换。
+   静态文案：元素上写 data-i18n，由 t() 取值。
+   app.js 动态生成的文案：用文本节点翻译层处理，不动原文件主体。
+   切换语言会保存偏好并重载页面，所有动态文案会重新渲染一遍。 */
+(() => {
+  const T = {
+    zh: {
+      "app.title": "现在有空位吗",
+      "header.sub": "实时座位",
+      "header.replay": "重播",
+      "header.clock": "本地时间",
+      "header.tools": "工具", "header.upload": "上传录像", "header.analysis": "录像分析",
+      "header.login": "登录",
+      "header.logout": "退出",
+      "header.lang": "EN",
+      "stats.free": "空闲", "stats.res": "预约", "stats.occ": "在用",
+      "stats.away": "暂离", "stats.unk": "未知",
+      "seats.title": "座位",
+      "legend.free": "空", "legend.res": "预约", "legend.occ": "占用",
+      "legend.away": "暂离", "legend.unk": "未知",
+      "forecast.title": "接下来几小时",
+      "trend.title": "最近一小时",
+      "trend.note": "每个点代表当时有多少个空位",
+      "privacy.title": "关于隐私",
+      "privacy.body": "本系统只统计\"座位有没有人\"，画面在设备本地处理，不上传、不保存、不识别任何人脸。如在现场看到摄像头，它只对着桌面和椅面。",
+      "privacy.report": "发现不准？点任意座位帮我们纠错，这会直接改进识别。",
+      "sheet.q": "这个座位现在实际情况是？",
+      "sheet.person": "有人", "sheet.empty": "没人", "sheet.close": "关闭",
+      "pref.title": "我常坐的区域",
+      "pref.hint": "选一块区域，看看它什么时候容易有座",
+      "pref.booth": "隔断位", "pref.a": "A 桌", "pref.b": "B 桌", "pref.all": "全部座位",
+      "pref.current": "现在这块区域有 {n} 个空位",
+      "pref.best": "按你的偏好，{time} 最容易有座（约 {p}% 的概率）",
+      "pref.warmup": "历史数据还在积累，下面的时段按当前状态估算",
+      "pref.pick": "至少勾一个座位",
+      "pref.chance": "有座概率", "pref.time": "时段", "pref.now": "现在",
+      "tool.title": "工具与设置",
+      "tab.source": "数据源", "tab.pref": "偏好", "tab.fb": "反馈", "tab.about": "关于",
+      "src.upload.title": "上传录像分析",
+      "src.upload.hint": "录一段自习室视频，开头留 10 秒空房间。上传后自动切过去分析。",
+      "src.upload.pick": "选择视频文件",
+      "src.upload.btn": "上传并分析",
+      "src.upload.ok": "已上传，正在分析",
+      "src.upload.err": "上传失败：{msg}",
+      "src.upload.needtoken": "手机上传需要访问口令，启动时加 --admin-token",
+      "src.camera.title": "摄像头接口",
+      "src.camera.hint": "选一个接口，页面会持续显示分析结果",
+      "src.camera.apply": "切换并实时分析",
+      "src.camera.rtsp": "RTSP 地址",
+      "src.camera.rtsp.ph": "rtsp://user:pass@192.168.1.50:554/stream1",
+      "src.camera.phone": "用这台手机的摄像头",
+      "src.camera.phone.start": "开启本机分析",
+      "src.camera.phone.stop": "停止本机分析",
+      "src.camera.phone.hint": "手机摄像头画面只在这台设备的浏览器里处理，不会上传。局域网 http 下浏览器会禁用摄像头，需要 HTTPS 或 localhost。",
+      "src.view.title": "实时画面（管理员）",
+      "src.view.toggle": "显示当前画面",
+      "src.view.hint": "画面接口只对本机或带访问口令的设备开放，默认关闭。",
+      "src.view.none": "拿不到画面，检查相机或访问口令",
+      "src.replay": "从头重播",
+      "src.refresh": "重新拍空镜",
+      "login.title": "登录",
+      "login.hint": "登录后偏好区域、语言、反馈署名会留在这台设备上。不登录也能用，设置只在本次会话有效。",
+      "login.name": "昵称",
+      "login.name.ph": "随便写个称呼",
+      "login.code": "访问口令（可留空）",
+      "login.code.ph": "启动时 --admin-token 设的值",
+      "login.submit": "登录",
+      "login.out": "退出登录",
+      "login.ok": "已登录，设置会保留",
+      "login.who": "当前：{name}",
+      "login.guest": "未登录（会话内有效）",
+      "fb.title": "意见反馈",
+      "fb.type": "类型",
+      "fb.type.bug": "识别不准", "fb.type.idea": "功能建议", "fb.type.other": "其他",
+      "fb.text": "想说的话",
+      "fb.text.ph": "哪个座位、什么时间、发生了什么",
+      "fb.contact": "联系方式（可留空）",
+      "fb.contact.ph": "邮箱或微信，方便回复",
+      "fb.submit": "提交反馈",
+      "fb.copy": "复制反馈全文",
+      "fb.export": "导出本机记录",
+      "fb.sent": "已提交，谢谢",
+      "fb.queued": "网络不通，已存到本机，下次自动补交",
+      "fb.empty": "写点内容再提交",
+      "fb.copied": "已复制",
+      "about.title": "关于这一版",
+      "about.pwa": "添加到主屏幕",
+      "about.pwa.hint": "手机浏览器菜单里选「添加到主屏幕」，之后全屏打开、断网也能看界面。",
+      "about.phone": "手机上打开",
+      "about.phone.hint": "手机连同一 WiFi，打开终端打印的局域网地址；带访问口令时地址末尾加 ?token=口令。",
+      "about.copy": "复制当前地址",
+      "about.copied": "地址已复制",
+      "common.close": "关闭",
+      "common.save": "保存",
+      "common.on": "开", "common.off": "关",
+      "common.min": "分钟",
+      "common.seat": "个座位",
+    },
+    en: {
+      "app.title": "Any seats free?",
+      "header.sub": "Live seats",
+      "header.replay": "Replay",
+      "header.clock": "Local time",
+      "header.tools": "Tools", "header.upload": "Upload", "header.analysis": "Analysis",
+      "header.login": "Sign in",
+      "header.logout": "Sign out",
+      "header.lang": "中文",
+      "stats.free": "Free", "stats.res": "Reserved", "stats.occ": "In use",
+      "stats.away": "Away", "stats.unk": "Unknown",
+      "seats.title": "Seats",
+      "legend.free": "Free", "legend.res": "Reserved", "legend.occ": "Occupied",
+      "legend.away": "Away", "legend.unk": "Unknown",
+      "forecast.title": "Next few hours",
+      "trend.title": "Last hour",
+      "trend.note": "Each point is the number of free seats at that time",
+      "privacy.title": "Privacy",
+      "privacy.body": "This system only reports whether a seat is taken. Frames are processed on the device, never uploaded, saved, or used for face recognition. A camera on site points at desks and chairs only.",
+      "privacy.report": "Something wrong? Tap any seat to correct it, this improves detection.",
+      "sheet.q": "What is this seat actually?",
+      "sheet.person": "Someone here", "sheet.empty": "Empty", "sheet.close": "Close",
+      "pref.title": "My usual area",
+      "pref.hint": "Pick an area and see when it tends to have a free seat",
+      "pref.booth": "Booths", "pref.a": "Table A", "pref.b": "Table B", "pref.all": "All seats",
+      "pref.current": "{n} free seats in this area right now",
+      "pref.best": "For your area, {time} looks best (about {p}% chance)",
+      "pref.warmup": "Still collecting history, times below are estimated from current state",
+      "pref.pick": "Pick at least one seat",
+      "pref.chance": "Chance", "pref.time": "Time", "pref.now": "Now",
+      "tool.title": "Tools & settings",
+      "tab.source": "Source", "tab.pref": "Area", "tab.fb": "Feedback", "tab.about": "About",
+      "src.upload.title": "Upload a video",
+      "src.upload.hint": "Record the room with 10 seconds of empty seats at the start. Analysis starts after upload.",
+      "src.upload.pick": "Choose a video",
+      "src.upload.btn": "Upload & analyze",
+      "src.upload.ok": "Uploaded, analyzing now",
+      "src.upload.err": "Upload failed: {msg}",
+      "src.upload.needtoken": "Phone upload needs the access code, start with --admin-token",
+      "src.camera.title": "Camera source",
+      "src.camera.hint": "Pick a source, the page keeps showing live results",
+      "src.camera.apply": "Switch & analyze live",
+      "src.camera.rtsp": "RTSP URL",
+      "src.camera.rtsp.ph": "rtsp://user:pass@192.168.1.50:554/stream1",
+      "src.camera.phone": "Use this phone camera",
+      "src.camera.phone.start": "Start on-device analysis",
+      "src.camera.phone.stop": "Stop on-device analysis",
+      "src.camera.phone.hint": "Phone camera frames stay in this browser, nothing is uploaded. Browsers block camera access on LAN http, use HTTPS or localhost.",
+      "src.view.title": "Live frame (admin)",
+      "src.view.static": "Static demo: no live camera. Upload a video on the Analysis page instead",
+      "src.view.toggle": "Show current frame",
+      "src.view.hint": "Frame endpoint is local-only or needs the access code, off by default.",
+      "src.view.none": "No frame available, check the camera or access code",
+      "src.replay": "Replay from start",
+      "src.refresh": "Recapture empty-room frame",
+      "login.title": "Sign in",
+      "login.hint": "Signing in keeps your preferred area, language and feedback name on this device. Without signing in everything still works, but settings last one session only.",
+      "login.name": "Name",
+      "login.name.ph": "Any name works",
+      "login.code": "Access code (optional)",
+      "login.code.ph": "The --admin-token value",
+      "login.submit": "Sign in",
+      "login.out": "Sign out",
+      "login.ok": "Signed in, settings will be kept",
+      "login.who": "Signed in as {name}",
+      "login.guest": "Guest (this session only)",
+      "fb.title": "Feedback",
+      "fb.type": "Type",
+      "fb.type.bug": "Wrong detection", "fb.type.idea": "Feature idea", "fb.type.other": "Other",
+      "fb.text": "Your message",
+      "fb.text.ph": "Which seat, what time, what happened",
+      "fb.contact": "Contact (optional)",
+      "fb.contact.ph": "Email or WeChat, if you want a reply",
+      "fb.submit": "Send feedback",
+      "fb.copy": "Copy full message",
+      "fb.export": "Export local log",
+      "fb.sent": "Sent, thank you",
+      "fb.queued": "Offline, saved on this device and will retry",
+      "fb.empty": "Write something first",
+      "fb.copied": "Copied",
+      "about.title": "About this build",
+      "about.pwa": "Add to home screen",
+      "about.pwa.hint": "Use your phone browser menu to add this page to the home screen, it then opens fullscreen and works offline.",
+      "about.phone": "Open on a phone",
+      "about.phone.hint": "Join the same WiFi and open the LAN address printed in the terminal, add ?token=CODE when an access code is set.",
+      "about.copy": "Copy current URL",
+      "about.copied": "URL copied",
+      "common.close": "Close",
+      "common.save": "Save",
+      "common.on": "On", "common.off": "Off",
+      "common.min": "min",
+      "common.seat": " seats",
+    },
+  };
+
+  const KEY = "seat_lang";
+  function lang() {
+    return localStorage.getItem(KEY) === "en" ? "en" : "zh";
+  }
+  function t(key, vars) {
+    const d = T[lang()] || T.zh;
+    let s = d[key] !== undefined ? d[key] : (T.zh[key] !== undefined ? T.zh[key] : key);
+    if (vars) Object.keys(vars).forEach((k) => {
+      s = s.split("{" + k + "}").join(String(vars[k]));
+    });
+    return s;
+  }
+  function setLang(v) {
+    localStorage.setItem(KEY, v === "en" ? "en" : "zh");
+    location.reload();
+  }
+
+  function applyStatic() {
+    document.documentElement.lang = lang() === "en" ? "en" : "zh-CN";
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const v = t(el.dataset.i18n);
+      if (el.dataset.i18nHtml === "1") el.innerHTML = v;
+      else el.textContent = v;
+    });
+    document.querySelectorAll("[data-i18n-ph]").forEach((el) => {
+      el.placeholder = t(el.dataset.i18nPh);
+    });
+    document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+      el.title = t(el.dataset.i18nTitle);
+    });
+  }
+
+  /* app.js 里硬编码的中文：整段文本精确替换 + 长短语优先的子串替换 */
+  const EXACT = {
+    "空": "Free", "已约": "Reserved", "占用": "Occupied", "暂离": "Away", "未知": "Unknown",
+    "空闲": "Free", "预约": "Reserved", "在用": "In use",
+    "差分模式": "Diff mode", "视觉模型": "Vision model", "演示数据": "Demo data",
+    "刚刚": "just now", "1 分钟前": "1 min ago",
+    "自习室": "Study room", "实时座位": "Live seats",
+    "无数据": "No data", "人工核对": "Manual check",
+    "座位": "Seats", "接下来几小时": "Next few hours", "最近一小时": "Last hour",
+    "加载中…": "Loading…", "连接中…": "Connecting…", "重播": "Replay",
+    "现在": "Now", "空位": "free seats", "关于隐私": "Privacy",
+    "有人": "Someone here", "没人": "Empty", "关闭": "Close",
+    "这个座位现在实际情况是？": "What is this seat actually?",
+    "正在连接…": "Connecting…", "摄像头已连上": "Camera connected",
+    "预约失败": "Reservation failed", "取消失败": "Cancel failed", "已取消预约": "Reservation cancelled",
+    "提交失败": "Submit failed", "提交失败，检查网络": "Submit failed, check network",
+    "已从头重播": "Replaying from start", "重播失败": "Replay failed",
+    "数据还不够，等一会儿再来看": "Not enough data yet, check back later",
+    "数据还不够，先积累几天历史，才能预测": "Not enough history yet, check back in a few days",
+    "现在满座，建议稍后": "Full right now, try later",
+    "现在空位充足，可以直接来": "Plenty of seats, come now",
+    "还有位置，但不多": "A few seats left",
+    "暂时看不到座位情况": "Seat status unavailable",
+    "还没有数据": "No data yet",
+    "请到 标定页 重新点「拍空镜」。": "Open the Calibrate page and recapture the empty room.",
+    "这个座位有人，不能预约": "Someone is here, cannot reserve",
+    "这个座位东西还在（暂离），不能预约": "Belongings on the seat (away), cannot reserve",
+    "看不到这个座位的情况，暂时不能预约": "No data for this seat, cannot reserve",
+    "取消预约": "Cancel reservation",
+  };
+  const PHRASE = [
+    ["摄像头可能被移动过，或光照整体变了——此刻所有座位的判断都不可信。", "The camera may have moved or lighting changed, every reading is unreliable now."],
+    ["请到 标定页 重新点「拍空镜」。", "Open Calibrate and recapture the empty room."],
+    ["画面变化异常（", "Unusual frame change ("],
+    ["请检查连接线，并确认没有别的程序占用摄像头", "Check the cable and close other apps using the camera"],
+    ["（腾讯会议 / Zoom / 微信视频 / Photo Booth）。", "(Zoom / Teams / WeChat / Photo Booth)."],
+    ["相机离线。", "Camera offline."],
+    ["视频已播放完毕。", "Video finished."],
+    ["分析结果停留在最后一帧，不再更新。", "Results stay on the last frame."],
+    ["重新上传可再分析一遍；接摄像头时才是持续实时分析。", "Upload again to rerun, a camera gives continuous live analysis."],
+    ["画面卡住了。", "Frame stalled."],
+    ["超过 8 秒没有新画面，下面的状态可能已经过时。", "No new frame for 8s, readings below may be stale."],
+    ["没有接相机。", "No camera connected."],
+    ["可以在 标定页 上传一段录像，", "Upload a clip on the Calibrate page, "],
+    ["或者用 --source 0 接上摄像头。", "or start with --source 0."],
+    ["还没拍空镜。", "No empty-room reference yet."],
+    ["房间空着时点「拍空镜」；没有相机的话，也可以在那里上传一段录像。", "Capture a reference while the room is empty, or upload a clip there."],
+    ["重试连接摄像头", "Retry camera"],
+    ["还是不行：", "Still failing: "],
+    ["当前 ", "Now "], [" 个空位", " free seats"],
+    [" 个座位暂时看不到", " seats not visible"],
+    [" 后预计更空", " expected to be freer"],
+    ["实时分析 · ", "Live analysis · "],
+    [" · 演示时序", " · demo timing"], [" · 已播完", " · finished"],
+    ["最近一小时空位变化，现在 ", "Free seats in the last hour, now "],
+    ["% 有座", "% chance"],
+    ["预约这个座位（保留 10 分钟）", "Reserve this seat (10 min)"],
+    ["预约只是先在页面上占个位，不会真的锁住椅子；到了没人坐，10 分钟后自动释放。", "This only marks the page, it cannot lock the chair. It releases after 10 minutes if nobody arrives."],
+    ["你已预约", "You reserved"], [" 已预约", " reserved"],
+    [" 后自动释放", " until auto release"],
+    ["摄像头看到这个座位", "The camera sees this seat "],
+    ["上有物品（暂离）", "has belongings (away)"],
+    ["已经有人在坐", "is occupied"],
+    ["，可能被人先占了。", ", someone may have taken it."],
+    ["你看到的\"", "You see \""],
+    ["来自人工核对，", " from a manual correction, "],
+    ["5 分钟后自动交还摄像头。", " it returns to the camera after 5 minutes."],
+    ["系统判断：", "Detected: "], ["（实际：", " (actual: "],
+    ["更新", " updated"], ["分钟前", " min ago"], ["小时前", " h ago"],
+    ["已为你保留 ", "Reserved for "], [" 分钟", " minutes"], [" 秒", " seconds"],
+    ["已标记为有人，5 分钟内以此为准", "Marked as occupied for 5 minutes"],
+    ["已标记为空位，5 分钟内以此为准", "Marked as free for 5 minutes"],
+    ["留个称呼，别人看到就知道是谁约的（可以留空）", "A name others will see (optional)"],
+    ["同学", "Guest"],
+    ["标定页", "Calibrate"],
+    ["个", ""],
+  ].sort((a, b) => b[0].length - a[0].length);
+
+  function translateText(s) {
+    if (lang() !== "en" || !/[\u4e00-\u9fff]/.test(s)) return s;
+    const trim = s.trim();
+    if (Object.prototype.hasOwnProperty.call(EXACT, trim)) {
+      return s.replace(trim, EXACT[trim]);
+    }
+    let out = s;
+    for (const [a, b] of PHRASE) out = out.split(a).join(b);
+    return out;
+  }
+
+  function translateTree(root) {
+    if (!root) return;
+    if (root.nodeType === 3) {
+      const v = root.nodeValue;
+      if (v && /[\u4e00-\u9fff]/.test(v)) {
+        const out = translateText(v);
+        if (out !== v) root.nodeValue = out;
+      }
+      return;
+    }
+    if (root.nodeType !== 1 || /^(SCRIPT|STYLE)$/.test(root.tagName)) return;
+    if (root.hasAttribute("data-noi18n")) return;
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = tw.nextNode())) {
+      const v = n.nodeValue;
+      if (v && /[\u4e00-\u9fff]/.test(v)) {
+        const out = translateText(v);
+        if (out !== v) n.nodeValue = out;
+      }
+    }
+  }
+
+  function startObserver() {
+    translateTree(document.body);
+    const mo = new MutationObserver((list) => {
+      for (const m of list) {
+        if (m.type === "characterData") translateTree(m.target);
+        else if (m.addedNodes) m.addedNodes.forEach((n) => translateTree(n));
+      }
+    });
+    mo.observe(document.body, { childList: true, characterData: true, subtree: true });
+  }
+
+  window.SEAT_I18N = { t, lang, setLang, applyStatic, translateText };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => { applyStatic(); startObserver(); });
+  } else {
+    applyStatic();
+    startObserver();
+  }
+})();
+</script>
+<script>/* 座位地图前端：SSE 实时推送 + 空位趋势 + 纠错 */
+(() => {
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const S = {
+    snap: null,
+    layout: { cols: 5, aisle_after: 2 },
+    nodes: new Map(),
+    sel: null,
+  };
+
+  const STATE_TEXT = { free: "空", reserved: "已约", occupied: "占用", away: "暂离", unknown: "未知" };
+  const MODE_TEXT = { diff: "差分模式", yolo: "视觉模型", mock: "演示数据" };
+
+  /* ---------- 工具 ---------- */
+  function ago(ts) {
+    if (!ts) return "";
+    const d = Math.max(0, Date.now() / 1000 - ts);
+    if (d < 25) return "刚刚";
+    if (d < 90) return "1 分钟前";
+    if (d < 3600) return Math.round(d / 60) + " 分钟前";
+    return Math.round(d / 3600) + " 小时前";
+  }
+
+  function setLive(cls) {
+    const el = $("#live");
+    el.className = "live" + (cls ? " " + cls : "");
+  }
+
+  /* ---------- 数据源 ---------- */
+  function connect() {
+    // ?once=1：只取一次快照，不建立长连接。
+    // 用于截图、打印、以及在没有 SSE 的代理后面排障。
+    if (new URLSearchParams(location.search).has("once")) {
+      fetch("/api/state")
+        .then((r) => r.json())
+        .then((snap) => {
+          S.snap = snap;
+          if (snap.layout && snap.layout.cols) S.layout = snap.layout;
+          render();
+        })
+        .catch(() => setLive("off"));
+      return;
+    }
+
+    const es = new EventSource("/events");
+    es.onopen = () => setLive("on");
+    es.onerror = () => setLive("warn");
+    es.onmessage = (ev) => {
+      let snap;
+      try {
+        snap = JSON.parse(ev.data);
+      } catch (e) {
+        return;
+      }
+      S.snap = snap;
+      if (snap.layout && snap.layout.cols) S.layout = snap.layout;
+      render();
+    };
+  }
+
+  /* ---------- 渲染 ---------- */
+  function render() {
+    const snap = S.snap;
+    if (!snap) return;
+
+    $("#room").textContent = snap.room || "自习室";
+    $("#mode").textContent = MODE_TEXT[snap.mode] || snap.mode || "—";
+    const isVideo = /\.(mp4|mov|m4v|avi|mkv|webm)$/i.test(snap.source || "");
+    $("#btnReplay").style.display = isVideo ? "inline-block" : "none";
+
+    if (snap.source) {
+      $("#sub").textContent =
+        `实时分析 · ${snap.source}` +
+        (snap.fast ? " · 演示时序" : "") +
+        (snap.ended ? " · 已播完" : "");
+    }
+
+    const sm = snap.summary || {};
+    $("#nFree").textContent = sm.free ?? "-";
+    $("#nRes").textContent = sm.reserved ?? 0;
+    $("#nOcc").textContent = sm.occupied ?? "-";
+    $("#nAway").textContent = sm.away ?? "-";
+    $("#nUnk").textContent = sm.unknown ?? "-";
+
+    renderAlert(snap);
+    renderAdvice(snap);
+    renderGrid(snap.seats || []);
+    if (S.sel) paintSheet();
+
+    const live = snap.camera === "ok" || snap.camera === "mock";
+    setLive(live ? "on" : "warn");
+  }
+
+  const DRIFT_WARN = 0.3; // 整幅画面变化超过 30% 就认为机位动了
+
+  function renderAlert(snap) {
+    const el = $("#alert");
+    let msg = "";
+
+    // 优先级最高：机位偏移会让所有座位同时误判，比任何单座问题都严重
+    if (
+      (snap.camera === "ok" || snap.camera === "mock") &&
+      typeof snap.scene_drift === "number" &&
+      snap.scene_drift >= DRIFT_WARN
+    ) {
+      msg =
+        `<strong>画面变化异常（${Math.round(snap.scene_drift * 100)}%）。</strong>` +
+        "摄像头可能被移动过，或光照整体变了——此刻所有座位的判断都不可信。" +
+        '请到 <a href="./analysis.html">标定页</a> 重新点「拍空镜」。';
+      el.innerHTML = msg;
+      el.classList.remove("hidden");
+      return;
+    }
+
+    switch (snap.camera) {
+      case "offline":
+        msg =
+          "<strong>相机离线。</strong>请检查连接线，并确认没有别的程序占用摄像头" +
+          "（腾讯会议 / Zoom / 微信视频 / Photo Booth）。<br>" +
+          '<button class="btn small-btn" id="btnReconnect" style="margin-top:8px">' +
+          "重试连接摄像头</button>";
+        break;
+      case "ended":
+        msg =
+          "<strong>视频已播放完毕。</strong>分析结果停留在最后一帧，不再更新。" +
+          "重新上传可再分析一遍；接摄像头时才是持续实时分析。";
+        break;
+      case "stalled":
+        msg = "<strong>画面卡住了。</strong>超过 8 秒没有新画面，下面的状态可能已经过时。";
+        break;
+      case "disabled":
+        msg =
+          "<strong>没有接相机。</strong>可以在 <a href=\"/calibrate\">标定页</a> 上传一段录像，" +
+          "或者用 <code>--source 0</code> 接上摄像头。";
+        break;
+      case "no_reference":
+        msg =
+          '<strong>还没拍空镜。</strong>先打开 <a href="./analysis.html">标定页</a>：' +
+          "房间空着时点「拍空镜」；没有相机的话，也可以在那里上传一段录像。";
+        break;
+    }
+    if (msg) {
+      el.innerHTML = msg;
+      const b = el.querySelector("#btnReconnect");
+      if (b) {
+        b.onclick = async () => {
+          b.disabled = true;
+          b.textContent = "正在连接…";
+          const r = await fetch("/api/camera/reconnect", { method: "POST" });
+          const d = await r.json().catch(() => ({}));
+          toast(
+            d.ok ? "摄像头已连上" : `还是不行：${d.status || d.error || "未知"}`,
+            d.ok ? "ok" : "err"
+          );
+        };
+      }
+      el.classList.remove("hidden");
+    } else {
+      el.classList.add("hidden");
+    }
+  }
+
+  function renderAdvice(snap) {
+    const a = snap.advice || {};
+    const box = $("#advice");
+    box.className = "advice" + (a.level ? " " + a.level : "");
+    $("#adviceText").textContent = a.text || "—";
+    const parts = [];
+    if (typeof a.free === "number") parts.push(`当前 ${a.free}/${a.total} 个空位`);
+    if (a.unknown) parts.push(`${a.unknown} 个座位暂时看不到`);
+    $("#adviceSub").textContent = parts.join(" · ");
+  }
+
+  // 只有座位图变了才重建 DOM，否则每 2 秒重建会让动画和点击都发虚
+  let gridSig = null;
+
+  function buildCard(seat) {
+    const el = document.createElement("button");
+    el.className = "seat";
+    el.innerHTML =
+      '<span class="sid"></span><span class="st"></span><span class="ago"></span><i class="bar"></i>';
+    el.addEventListener("click", () => openSheet(seat.id));
+    S.nodes.set(seat.id, el);
+    return el;
+  }
+
+  function rebuildGrid(seats) {
+    const root = $("#grid");
+    root.innerHTML = "";
+    S.nodes.clear();
+    const layout = S.layout || {};
+
+    if (Array.isArray(layout.groups) && layout.groups.length) {
+      // 真实房间版式：每个分区独立成块（隔断位 / A 桌 / B 桌）
+      const byId = new Map(seats.map((s) => [s.id, s]));
+      const placed = new Set();
+
+      // 同一个 row 的分组并排放（比如 A 桌、B 桌本来就是并排的两张桌子）
+      const rows = [];
+      layout.groups.forEach((g, i) => {
+        const r = Number.isInteger(g.row) ? g.row : 1000 + i;
+        let bucket = rows.find((x) => x.row === r);
+        if (!bucket) {
+          bucket = { row: r, items: [] };
+          rows.push(bucket);
+        }
+        bucket.items.push(g);
+      });
+      rows.sort((a, b) => a.row - b.row);
+
+      rows.forEach(({ items }) => {
+        const rowEl = document.createElement("div");
+        rowEl.className = "group-row";
+        items.forEach((g) => {
+          const wrap = document.createElement("div");
+          wrap.className = "group";
+          if (g.title) {
+            const t = document.createElement("div");
+            t.className = "group-title";
+            t.textContent = g.title;
+            wrap.appendChild(t);
+          }
+          const n = g.cols || 4;
+          const inner = document.createElement("div");
+          inner.className = "seat-grid";
+          inner.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
+          if (n <= 3) inner.style.maxWidth = n * 118 + "px"; // 两人/四人桌别拉成横条
+          (g.seat_ids || []).forEach((id) => {
+            const seat = byId.get(id);
+            if (!seat) return;
+            placed.add(id);
+            inner.appendChild(buildCard(seat));
+          });
+          wrap.appendChild(inner);
+          rowEl.appendChild(wrap);
+        });
+        root.appendChild(rowEl);
+      });
+
+      const rest = seats.filter((s) => !placed.has(s.id));
+      if (rest.length) {
+        const wrap = document.createElement("div");
+        wrap.className = "group";
+        const inner = document.createElement("div");
+        inner.className = "seat-grid";
+        inner.style.gridTemplateColumns = "repeat(5, minmax(0, 1fr))";
+        rest.forEach((s) => inner.appendChild(buildCard(s)));
+        wrap.appendChild(inner);
+        root.appendChild(wrap);
+      }
+      return;
+    }
+
+    // 兜底：均匀网格
+    const { cols = 5, aisle_after = 2 } = layout;
+    const inner = document.createElement("div");
+    inner.className = "seat-grid";
+    inner.style.gridTemplateColumns = `repeat(${cols + 1}, minmax(0, 1fr))`;
+    seats.forEach((seat, i) => {
+      const el = buildCard(seat);
+      const c = i % cols;
+      const r = Math.floor(i / cols);
+      el.style.gridColumn = String(c + 1 + (c > aisle_after ? 1 : 0));
+      el.style.gridRow = String(r + 1);
+      inner.appendChild(el);
+    });
+    root.appendChild(inner);
+  }
+
+  function renderGrid(seats) {
+    const sig = JSON.stringify(S.layout) + "|" + seats.map((s) => s.id).join(",");
+    if (sig !== gridSig) {
+      gridSig = sig;
+      rebuildGrid(seats);
+    }
+
+    seats.forEach((seat) => {
+      const el = S.nodes.get(seat.id);
+      if (!el) return;
+      const ds = displayState(seat);
+      el.dataset.state = ds;
+      el.dataset.id = seat.id;
+      $(".sid", el).textContent = seat.label;
+      $(".st", el).textContent = STATE_TEXT[ds] || ds;
+      el.classList.toggle("conflict", !!seat.conflict);
+      el.classList.toggle("corrected", !!seat.corrected);
+      if (ds === "reserved") {
+        applyCountdown(el, seat);
+      } else {
+        el.classList.remove("urgent");
+        $(".ago", el).textContent =
+          seat.state === "unknown"
+            ? "无数据"
+            : seat.corrected
+            ? "人工核对"
+            : ago(seat.updated);
+      }
+      el.title = `${seat.label}${
+        seat.tags && seat.tags.length ? " · " + seat.tags.join(" / ") : ""
+      }`;
+    });
+  }
+
+  /* ---------- 空位趋势 ---------- */
+  async function loadTrend() {
+    try {
+      const r = await fetch("/api/history?minutes=60");
+      const d = await r.json();
+      drawSpark(d.records || []);
+    } catch (e) {
+      /* 忽略 */
+    }
+  }
+
+  function drawSpark(records) {
+    const cv = $("#spark");
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = cv.clientWidth || 320;
+    const h = 90;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    if (records.length < 2) {
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "12px -apple-system, sans-serif";
+      ctx.fillText("数据还不够，等一会儿再来看", 4, h / 2);
+      return;
+    }
+
+    const total = records[records.length - 1].total || 15;
+    const maxV = Math.max(total, ...records.map((r) => r.free), 1);
+    const pad = 6;
+    const x = (i) => (i / (records.length - 1)) * (w - pad * 2) + pad;
+    const y = (v) => h - pad - (v / maxV) * (h - pad * 2);
+
+    // 参考线
+    ctx.strokeStyle = "#eef2f7";
+    ctx.lineWidth = 1;
+    for (const f of [0.5, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(pad, y(maxV * f));
+      ctx.lineTo(w - pad, y(maxV * f));
+      ctx.stroke();
+    }
+
+    // 面积
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "rgba(22,163,74,0.22)");
+    grad.addColorStop(1, "rgba(22,163,74,0.01)");
+    ctx.beginPath();
+    ctx.moveTo(x(0), y(records[0].free));
+    records.forEach((r, i) => ctx.lineTo(x(i), y(r.free)));
+    ctx.lineTo(x(records.length - 1), h - pad);
+    ctx.lineTo(x(0), h - pad);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // 折线
+    ctx.beginPath();
+    records.forEach((r, i) => (i ? ctx.lineTo(x(i), y(r.free)) : ctx.moveTo(x(i), y(r.free))));
+    ctx.strokeStyle = "#16a34a";
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+
+    // 当前值
+    const last = records[records.length - 1];
+    ctx.fillStyle = "#16a34a";
+    ctx.beginPath();
+    ctx.arc(x(records.length - 1), y(last.free), 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    $("#sparkNote").textContent = `最近一小时空位变化，现在 ${last.free} 个`;
+  }
+
+  /* ---------- 接下来几小时 ---------- */
+  async function loadForecast() {
+    try {
+      const r = await fetch("/api/forecast?hours=3");
+      const d = await r.json();
+      const box = $("#fc");
+      if (d.status !== "ok" || !d.points || !d.points.length) {
+        box.innerHTML = `<span class="muted small">${
+          d.message || "数据还不够，先积累几天历史，才能预测"
+        }</span>`;
+        return;
+      }
+      const now = d.points_now && typeof d.points_now.free === "number" ? d.points_now.free : null;
+      let html = "";
+      if (now !== null) {
+        html += `<div class="chip now"><div class="t">现在</div><div class="v">${now}</div><div class="p">空位</div></div>`;
+      }
+      html += d.points
+        .map(
+          (p) =>
+            `<div class="chip"><div class="t">${p.iso}</div><div class="v">${Math.round(
+              p.pred_free
+            )}</div><div class="p">${Math.round(p.p_find * 100)}% 有座</div></div>`
+        )
+        .join("");
+      box.innerHTML = html;
+    } catch (e) {
+      /* 忽略 */
+    }
+  }
+
+  /* ---------- 预约 ---------- */
+  function deviceId() {
+    let id = localStorage.getItem("seat_device");
+    if (!id) {
+      id =
+        window.crypto && crypto.randomUUID
+          ? crypto.randomUUID()
+          : "d" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem("seat_device", id);
+    }
+    return id;
+  }
+
+  function myName() {
+    return localStorage.getItem("seat_name") || "同学";
+  }
+
+  function seatById(id) {
+    return (S.snap && S.snap.seats ? S.snap.seats : []).find((s) => s.id === id);
+  }
+
+  // 预约优先：只要还有预约就显示"已约"，不让物理状态把它顶掉
+  function displayState(seat) {
+    return seat.reservation ? "reserved" : seat.state;
+  }
+
+  const URGENT_SEC = 120; // 剩不到 2 分钟就开始闪
+
+  function applyCountdown(el, seat) {
+    const r = seat.reservation;
+    const now = Date.now() / 1000;
+    const left = Math.max(0, r.expires - now);
+    const total = Math.max(1, r.expires - r.created);
+    $(".ago", el).textContent = fmtLeft(r.expires);
+    el.style.setProperty("--p", Math.max(0, Math.min(100, (left / total) * 100)).toFixed(1) + "%");
+    el.classList.toggle("urgent", left <= URGENT_SEC);
+  }
+
+  function tickReserved() {
+    if (!S.snap) return;
+    const now = Date.now() / 1000;
+    (S.snap.seats || []).forEach((seat) => {
+      if (!seat.reservation) return;
+      const el = S.nodes.get(seat.id);
+      if (el) applyCountdown(el, seat);
+    });
+    const c = document.getElementById("resvCount");
+    if (c && S.sel) {
+      const seat = seatById(S.sel);
+      if (seat && seat.reservation) c.textContent = fmtLeft(seat.reservation.expires);
+    }
+  }
+
+  function fmtLeft(expires) {
+    const left = Math.max(0, Math.floor(expires - Date.now() / 1000));
+    const m = Math.floor(left / 60);
+    const s = left % 60;
+    return m + ":" + String(s).padStart(2, "0");
+  }
+
+  function escapeHtml(t) {
+    return String(t).replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+    );
+  }
+
+  let toastTimer = null;
+
+  function toast(msg, kind) {
+    let el = document.getElementById("toast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "toast";
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.className = "toast show " + (kind || "ok");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.className = "toast";
+    }, 3200);
+  }
+
+  async function reserveSeat(id) {
+    // 名字只问一次：第二次预约直接用记住的称呼，
+    // 演示录屏时就不会弹出原生输入框。
+    const saved = localStorage.getItem("seat_name");
+    if (!saved) {
+      const name = prompt("留个称呼，别人看到就知道是谁约的（可以留空）", "同学");
+      if (name === null) return;
+      localStorage.setItem("seat_name", (name || "同学").trim().slice(0, 12) || "同学");
+    }
+    const res = await fetch("/api/reserve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seat_id: id, device: deviceId(), name: myName() }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast(d.error || "预约失败", "err");
+      return;
+    }
+    const r = d.reservation;
+    const secs = r ? Math.max(0, Math.round(r.left)) : 600;
+    toast(
+      secs >= 120 ? `已为你保留 ${Math.round(secs / 60)} 分钟` : `已为你保留 ${secs} 秒`,
+      "ok"
+    );
+  }
+
+  async function cancelReserve(id) {
+    const res = await fetch("/api/release", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seat_id: id, device: deviceId() }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast(d.error || "取消失败", "err");
+      return;
+    }
+    toast("已取消预约", "ok");
+  }
+
+  /* ---------- 座位详情弹层 ---------- */
+  function paintSheet() {
+    const seat = S.sel ? seatById(S.sel) : null;
+    if (!seat) return;
+    const ds = displayState(seat);
+
+    $("#sheetTitle").textContent = seat.label;
+    let meta = `系统判断：${STATE_TEXT[ds] || ds}`;
+    if (ds !== seat.state) meta += `（实际：${STATE_TEXT[seat.state] || seat.state}）`;
+    meta += ` · ${ago(seat.updated)}更新`;
+    $("#sheetMeta").textContent = meta;
+
+    const r = seat.reservation;
+    const mine = r && r.owner === deviceId();
+    let html = "";
+
+    if (ds === "reserved") {
+      html =
+        `<div class="resv-line">${mine ? "你已预约" : escapeHtml(r.name) + " 已预约"}` +
+        ` · <b id="resvCount">${fmtLeft(r.expires)}</b> 后自动释放</div>`;
+      if (seat.conflict) {
+        html +=
+          '<div class="resv-warn">摄像头看到这个座位' +
+          (seat.conflict === "away" ? "上有物品（暂离）" : "已经有人在坐") +
+          "，可能被人先占了。</div>";
+      }
+      if (mine) html += '<button class="btn small-btn" id="btnCancelResv">取消预约</button>';
+    } else if (seat.state === "free") {
+      html =
+        '<button class="btn ok" id="btnReserve">预约这个座位（保留 10 分钟）</button>' +
+        '<p class="muted small" style="margin:8px 0 0">' +
+        "预约只是先在页面上占个位，不会真的锁住椅子；到了没人坐，10 分钟后自动释放。</p>";
+    } else if (seat.state === "occupied") {
+      html = '<div class="muted small">这个座位有人，不能预约</div>';
+    } else if (seat.state === "away") {
+      html = '<div class="muted small">这个座位东西还在（暂离），不能预约</div>';
+    } else {
+      html = '<div class="muted small">看不到这个座位的情况，暂时不能预约</div>';
+    }
+
+    if (seat.corrected && ds !== "reserved") {
+      html =
+        `<div class="corr-line">你看到的"${STATE_TEXT[seat.corrected]}"来自人工核对，` +
+        `5 分钟后自动交还摄像头。</div>` + html;
+    }
+
+    const box = $("#sheetReserve");
+    box.innerHTML = html;
+    const b1 = $("#btnReserve");
+    if (b1) b1.onclick = () => reserveSeat(seat.id);
+    const b2 = $("#btnCancelResv");
+    if (b2) b2.onclick = () => cancelReserve(seat.id);
+  }
+
+  function openSheet(id) {
+    S.sel = id;
+    paintSheet();
+    $("#sheet").classList.remove("hidden");
+  }
+
+  function closeSheet() {
+    $("#sheet").classList.add("hidden");
+    S.sel = null;
+  }
+
+  async function report(says) {
+    if (!S.sel) return;
+    const id = S.sel;
+    try {
+      const res = await fetch("/api/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seat_id: id, says, device: deviceId() }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast(d.error || "提交失败", "err");
+        return;
+      }
+      toast(says === "person" ? "已标记为有人，5 分钟内以此为准" : "已标记为空位，5 分钟内以此为准", "ok");
+      // 关掉弹层，否则遮罩挡住页面，看不出卡片已经变了
+      closeSheet();
+    } catch (e) {
+      toast("提交失败，检查网络", "err");
+    }
+  }
+
+  /* ---------- 启动 ---------- */
+  function boot() {
+    $("#btnReplay").addEventListener("click", async () => {
+      const r = await fetch("/api/replay", { method: "POST" });
+      const d = await r.json().catch(() => ({}));
+      toast(d.ok ? "已从头重播" : d.message || d.error || "重播失败", d.ok ? "ok" : "err");
+    });
+
+    $("#sheetClose").addEventListener("click", closeSheet);
+    $("#sheet").addEventListener("click", (e) => {
+      if (e.target.id === "sheet") closeSheet();
+    });
+    document.querySelectorAll("[data-says]").forEach((b) =>
+      b.addEventListener("click", () => report(b.dataset.says))
+    );
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeSheet();
+    });
+
+    connect();
+    loadTrend();
+    loadForecast();
+    setInterval(tickReserved, 1000);
+    setInterval(loadTrend, 60_000);
+    setInterval(loadForecast, 300_000);
+    window.addEventListener("resize", () => {
+      if (S.snap) loadTrend();
+    });
+  }
+
+  boot();
+
+  /* 公开静态版：页面自带全部数据与逻辑，无需 service worker。 */
+})();
+</script>
+<script>/* 增量功能：时钟、中英文、登录、偏好区域分析、上传、摄像头、反馈、支持、PWA。
+   不改 app.js 主体，只通过公开 API 与 DOM 配合。 */
+(() => {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const I = window.SEAT_I18N;
+  const t = I.t;
+
+  /* ---------- 访问口令与本机存储 ---------- */
+  const urlToken = new URLSearchParams(location.search).get("token") || "";
+  function token() {
+    return urlToken || localStorage.getItem("seat_token") || "";
+  }
+  function adminUrl(p) {
+    const tk = token();
+    return tk ? p + (p.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(tk) : p;
+  }
+  function authed() { return !!localStorage.getItem("seat_account"); }
+  function box() { return authed() ? localStorage : sessionStorage; }
+  function get(k, d) {
+    try { const v = box().getItem("seat_" + k); return v === null ? d : JSON.parse(v); }
+    catch (e) { return d; }
+  }
+  function set(k, v) {
+    try { box().setItem("seat_" + k, JSON.stringify(v)); } catch (e) {}
+  }
+  function toast(msg, kind) {
+    let el = $("#toast");
+    if (!el) { el = document.createElement("div"); el.id = "toast"; document.body.appendChild(el); }
+    el.textContent = msg;
+    el.className = "toast show " + (kind || "ok");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { el.className = "toast"; }, 3000);
+  }
+  async function copyText(s) {
+    try { await navigator.clipboard.writeText(s); return true; }
+    catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = s; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); } catch (e2) {}
+      ta.remove(); return true;
+    }
+  }
+
+  /* ---------- 时钟 ---------- */
+  function tickClock() {
+    const d = new Date(), p = (n) => String(n).padStart(2, "0");
+    const hms = p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+    const day = I.lang() === "en"
+      ? d.toLocaleDateString("en-US", { month: "short", day: "2-digit" })
+      : p(d.getMonth() + 1) + "-" + p(d.getDate());
+    $("#clock").textContent = day + " " + hms;
+  }
+
+  /* ---------- 语言 ---------- */
+  function bindLang() {
+    const flip = () => I.setLang(I.lang() === "en" ? "zh" : "en");
+    $("#btnLang").addEventListener("click", flip);
+    $("#btnLang2").addEventListener("click", flip);
+  }
+
+  /* ---------- 登录（登录才有持久记忆） ---------- */
+  function renderAcct() {
+    const el = $("#acctStatus");
+    if (!el) return;
+    el.textContent = authed()
+      ? t("login.who", { name: JSON.parse(localStorage.getItem("seat_account") || "{}").name || "" })
+      : t("login.guest");
+    $("#loginOut").classList.toggle("hidden", !authed());
+  }
+  function openLogin() { renderAcct(); $("#loginSheet").classList.remove("hidden"); }
+  function closeLogin() { $("#loginSheet").classList.add("hidden"); }
+  function doLogin() {
+    const name = ($("#loginName").value || "").trim().slice(0, 20) || "同学";
+    const code = ($("#loginCode").value || "").trim();
+    // 会话里攒的设置搬进持久层，避免登录那一刻"丢偏好"
+    ["pref"].forEach((k) => {
+      const v = sessionStorage.getItem("seat_" + k);
+      if (v !== null) localStorage.setItem("seat_" + k, v);
+    });
+    localStorage.setItem("seat_account", JSON.stringify({ name, ts: Date.now() }));
+    if (code) localStorage.setItem("seat_token", code);
+    closeLogin();
+    renderAcct();
+    toast(t("login.ok"));
+    loadPreference();
+  }
+  function doLogout() {
+    // 持久层清干净，否则下次不登录还能看见上次的东西
+    ["pref", "seat_token", "seat_account"].forEach((k) => {
+      localStorage.removeItem(k.startsWith("seat_") ? k : "seat_" + k);
+    });
+    localStorage.removeItem("seat_account");
+    closeLogin();
+    renderAcct();
+    toast(t("login.guest"));
+  }
+
+  /* ---------- 抽屉 ---------- */
+  function openDrawer(tab) {
+    $("#drawer").classList.remove("hidden");
+    switchTab(tab || "source");
+  }
+  function closeDrawer() { $("#drawer").classList.add("hidden"); }
+  function switchTab(name) {
+    $$(".tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+    $$(".tabpane").forEach((p) => p.classList.toggle("on", p.id === "pane-" + name));
+    if (name === "pref") { renderAcct(); renderPrefChips(); }
+    if (name === "source") { loadSources(); }
+    if (name === "about") renderAbout();
+  }
+
+  /* ---------- 偏好区域 ---------- */
+  let GROUPS = [], ALL_SEATS = [], PREF = get("pref", null), PREF_DATA = null;
+  const ST = () => ({ free: t("stats.free"), away: t("stats.away"), occupied: t("stats.occ"), unknown: t("stats.unk") });
+
+  async function loadSeats() {
+    try {
+      const r = await fetch("/api/state");
+      const snap = await r.json();
+      ALL_SEATS = (snap.seats || []).map((s) => ({ id: String(s.id), label: String(s.label || s.id) }));
+      const lay = snap.layout || {};
+      GROUPS = [{ title: t("pref.all"), ids: ALL_SEATS.map((s) => s.id) }];
+      if (Array.isArray(lay.groups) && lay.groups.length) {
+        lay.groups.forEach((g) => GROUPS.push({
+          title: g.title || t("pref.all"),
+          ids: (g.seat_ids || []).map(String),
+        }));
+      }
+      if (!PREF || !PREF.length) PREF = GROUPS.length > 1 ? GROUPS[1].ids.slice() : GROUPS[0].ids.slice();
+      renderPrefChips();
+      loadPreference();
+    } catch (e) {
+      $("#prefResult").textContent = t("pref.warmup");
+    }
+  }
+
+  function renderPrefChips() {
+    ["#prefChips", "#prefChips2"].forEach((sel) => {
+      const root = $(sel);
+      if (!root) return;
+      root.innerHTML = "";
+      GROUPS.forEach((g, gi) => {
+        const b = document.createElement("button");
+        b.className = "pref-chip" + (gi > 0 && PREF && PREF.length === g.ids.length && g.ids.every((id) => PREF.includes(id)) ? " on" : "");
+        b.textContent = g.title;
+        b.onclick = () => { PREF = g.ids.slice(); set("pref", PREF); renderPrefChips(); loadPreference(); };
+        root.appendChild(b);
+      });
+      ALL_SEATS.forEach((s) => {
+        const b = document.createElement("button");
+        b.className = "pref-chip" + (PREF && PREF.includes(s.id) ? " on" : "");
+        b.textContent = s.label;
+        b.onclick = () => {
+          PREF = PREF || [];
+          const i = PREF.indexOf(s.id);
+          if (i >= 0) PREF.splice(i, 1); else PREF.push(s.id);
+          set("pref", PREF); renderPrefChips(); loadPreference();
+        };
+        root.appendChild(b);
+      });
+    });
+  }
+
+  async function loadPreference() {
+    const result = $("#prefResult"), times = $("#prefTimes");
+    if (!result || !times) return;
+    if (!PREF || !PREF.length) { result.textContent = t("pref.pick"); times.innerHTML = ""; return; }
+    try {
+      const r = await fetch("/api/preference?seats=" + encodeURIComponent(PREF.join(",")) + "&hours=3");
+      const d = await r.json();
+      PREF_DATA = d;
+      let html = "";
+      if (d.status === "warmup") html += '<div class="pref-warm">' + t("pref.warmup") + "</div>";
+      html += t("pref.current", { n: d.current_free }) + " / " + PREF.length + t("common.seat");
+      if (d.best) html += '<div><b>' + t("pref.best", { time: d.best.iso, p: Math.round(d.best.p_find * 100) }) + "</b></div>";
+      result.innerHTML = html;
+      times.innerHTML = (d.points || []).map((p) =>
+        '<div class="chip' + (d.best && d.best.iso === p.iso ? " now" : "") + '">' +
+        '<div class="t">' + p.iso + '</div><div class="v">' + Math.round(p.expected_free * 10) / 10 +
+        '</div><div class="p">' + Math.round(p.p_find * 100) + "%</div></div>"
+      ).join("");
+    } catch (e) {
+      result.textContent = t("pref.warmup");
+    }
+  }
+
+  /* ---------- 上传视频（手机带 token 可用） ---------- */
+  async function uploadVideo() {
+    const input = $("#videoFile");
+    const f = input.files && input.files[0];
+    if (!f) { $("#uploadStatus").textContent = t("src.upload.pick"); return; }
+    $("#uploadStatus").textContent = f.name;
+    try {
+      const r = await fetch(adminUrl("/api/upload?name=" + encodeURIComponent(f.name)), { method: "POST", body: f });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        const msg = r.status === 403 ? t("src.upload.needtoken") : (d.error || String(r.status));
+        $("#uploadStatus").textContent = t("src.upload.err", { msg });
+        toast(t("src.upload.err", { msg }), "err");
+        return;
+      }
+      $("#uploadStatus").textContent = t("src.upload.ok") + "：" + (d.file || f.name);
+      toast(t("src.upload.ok"));
+      loadSources();
+    } catch (e) {
+      $("#uploadStatus").textContent = t("src.upload.err", { msg: e.message });
+      toast(t("src.upload.err", { msg: e.message }), "err");
+    }
+  }
+
+  /* ---------- 摄像头接口与实时画面 ---------- */
+  async function loadSources() {
+    const sel = $("#cameraSel");
+    if (!sel) return;
+    try {
+      const r = await fetch("/api/sources");
+      const d = await r.json();
+      sel.innerHTML = "";
+      (d.sources || []).forEach((s) => {
+        const o = document.createElement("option");
+        o.value = s.value; o.textContent = s.label;
+        sel.appendChild(o);
+      });
+      if (d.current !== undefined && d.current !== null) {
+        const cur = String(d.current);
+        if ($$("option", sel).some((o) => o.value === cur)) sel.value = cur;
+      }
+    } catch (e) {
+      sel.innerHTML = '<option value="0">0</option><option value="1">1</option><option value="2">2</option>';
+    }
+  }
+  async function switchCam() {
+    let v = $("#cameraSel").value;
+    if (v === "rtsp") v = ($("#rtspInput").value || "").trim();
+    if (!v) { toast(t("src.camera.rtsp"), "err"); return; }
+    try {
+      const r = await fetch(adminUrl("/api/source/switch"), {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source: v }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.error || String(r.status), "err"); return; }
+      toast(d.status === "ok" ? t("src.upload.ok") : (d.status || "ok"));
+      loadSources();
+    } catch (e) { toast(e.message, "err"); }
+  }
+  async function replay() {
+    const r = await fetch(adminUrl("/api/replay"), { method: "POST" });
+    const d = await r.json().catch(() => ({}));
+    toast(d.ok ? t("src.replay") : (d.error || "—"), d.ok ? "ok" : "err");
+  }
+  async function recapture() {
+    const r = await fetch(adminUrl("/api/reference"), { method: "POST" });
+    toast(r.ok ? t("src.refresh") : t("src.view.none"), r.ok ? "ok" : "err");
+  }
+
+  let viewTimer = null;
+  function bindLiveView() {
+    const chk = $("#viewChk");
+    chk.addEventListener("change", () => {
+      if (chk.checked) {
+        $("#liveFrame").classList.remove("hidden");
+        const refresh = () => { $("#liveImg").removeAttribute("src"); $("#viewStatus").textContent = t("src.view.static"); };
+        refresh();
+        /* 静态版不轮询 */
+      } else {
+        clearInterval(viewTimer); viewTimer = null;
+        $("#liveFrame").classList.add("hidden");
+        $("#viewStatus").textContent = "";
+      }
+    });
+    $("#liveImg").addEventListener("error", () => { $("#viewStatus").textContent = t("src.view.none"); });
+  }
+
+  /* ---------- 手机摄像头：本机逐帧分析 ---------- */
+  const PC = { stream: null, video: null, ref: null, polys: [], timer: null, running: false };
+  function gray(data, w, h) {
+    const g = new Uint8Array(w * h);
+    for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+      g[j] = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) | 0;
+    }
+    return g;
+  }
+  function ratioOf(g, poly, w, h) {
+    const xs = poly.map((p) => p[0] * w), ys = poly.map((p) => p[1] * h);
+    let x0 = Math.floor(Math.min(...xs)), x1 = Math.ceil(Math.max(...xs));
+    let y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
+    const dx = (x1 - x0) * 0.12, dy = (y1 - y0) * 0.12;
+    x0 = Math.max(0, Math.floor(x0 + dx)); x1 = Math.min(w, Math.ceil(x1 - dx));
+    y0 = Math.max(0, Math.floor(y0 + dy)); y1 = Math.min(h, Math.ceil(y1 - dy));
+    let changed = 0, total = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const i = y * w + x;
+      if (Math.abs(g[i] - PC.ref[i]) > 26) changed++;
+      total++;
+    }
+    return total ? changed / total : 0;
+  }
+  function phoneFrame() {
+    if (!PC.running || !PC.video || PC.video.readyState < 2) return;
+    const cv = $("#phoneCanvas"), ctx = cv.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(PC.video, 0, 0, cv.width, cv.height);
+    const g = gray(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+    if (!PC.ref) { PC.ref = g; $("#phoneRead").textContent = t("src.upload.ok"); return; }
+    const names = ST();
+    const lines = PC.polys.map((p) => {
+      const r = ratioOf(g, p.poly, cv.width, cv.height);
+      const st = r > 0.20 ? "occupied" : (r > 0.06 ? "away" : "free");
+      return p.label + ":" + names[st] + " (" + Math.round(r * 100) + "%)";
+    });
+    $("#phoneRead").textContent = lines.join("   ");
+  }
+  async function startPhoneCam() {
+    if (PC.running) { stopPhoneCam(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      toast(t("src.camera.phone.hint"), "err"); return;
+    }
+    try {
+      PC.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+      const v = $("#phoneVideo");
+      v.srcObject = PC.stream;
+      await v.play();
+      PC.video = v;
+      const r = await fetch("/api/seatmap");
+      const sm = await r.json();
+      PC.polys = (sm.seats || []).map((s) => ({ id: s.id, label: s.label || s.id, poly: s.polygon })).filter((s) => Array.isArray(s.poly) && s.poly.length >= 3);
+      PC.ref = null;
+      PC.running = true;
+      $("#phoneView").classList.remove("hidden");
+      $("#btnPhoneCam").textContent = t("src.camera.phone.stop");
+      PC.timer = setInterval(phoneFrame, 500);
+    } catch (e) {
+      toast(t("src.camera.phone.hint"), "err");
+    }
+  }
+  function stopPhoneCam() {
+    PC.running = false;
+    clearInterval(PC.timer); PC.timer = null;
+    if (PC.stream) { PC.stream.getTracks().forEach((tr) => tr.stop()); PC.stream = null; }
+    const v = $("#phoneVideo");
+    try { v.pause(); v.srcObject = null; } catch (e) {}
+    $("#phoneView").classList.add("hidden");
+    $("#btnPhoneCam").textContent = t("src.camera.phone.start");
+  }
+
+  /* ---------- 意见反馈 ---------- */
+  const FBQ = "seat_fb_queue";
+  function fbQueue() { try { return JSON.parse(localStorage.getItem(FBQ) || "[]"); } catch (e) { return []; } }
+  function fbSet(q) { try { localStorage.setItem(FBQ, JSON.stringify(q.slice(-50))); } catch (e) {} }
+  function fbText(payload) {
+    return "## " + t("fb.title") + "\n\n" + payload.text +
+      "\n\n**" + t("fb.type") + "**：" + payload.type +
+      "\n**" + t("fb.contact") + "**：" + (payload.contact || "-") +
+      "\n**" + t("login.name") + "**：" + (payload.name || "-") +
+      "\n**" + t("header.clock") + "**：" + payload.time +
+      "\n**UA**：" + payload.ua + " | **Lang**：" + payload.lang;
+  }
+  async function fbSend(payload) {
+    const r = await fetch("/api/feedback", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return r.ok;
+  }
+  async function fbFlush() {
+    const q = fbQueue();
+    if (!q.length) return;
+    const left = [];
+    for (const it of q) { try { if (!(await fbSend(it))) left.push(it); } catch (e) { left.push(it); } }
+    fbSet(left);
+  }
+  async function fbSubmit() {
+    const text = ($("#fbText").value || "").trim();
+    if (!text) { $("#fbStatus").textContent = t("fb.empty"); return; }
+    const who = authed() ? (JSON.parse(localStorage.getItem("seat_account") || "{}").name || "") : "";
+    const payload = {
+      type: $("#fbType").value, text,
+      contact: ($("#fbContact").value || "").trim(),
+      name: who, lang: I.lang(),
+      time: new Date().toLocaleString(),
+      ua: navigator.userAgent, ts: Date.now() / 1000,
+    };
+    let ok = false;
+    try { ok = await fbSend(payload); } catch (e) {}
+    if (!ok) { const q = fbQueue(); q.push(payload); fbSet(q); }
+    $("#fbStatus").textContent = ok ? t("fb.sent") : t("fb.queued");
+    $("#fbText").value = "";
+    toast(ok ? t("fb.sent") : t("fb.queued"), ok ? "ok" : "warn");
+  }
+  function fbExport() {
+    const q = fbQueue();
+    const blob = new Blob([JSON.stringify(q, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "seat-feedback.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  /* ---------- 关于 / PWA ---------- */
+  let deferredPrompt = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; });
+  function renderAbout() {
+    $("#aboutStatus").textContent = location.host + (token() ? " · token" : "");
+  }
+  function pwaInstall() {
+    if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; }
+    else { $("#aboutStatus").textContent = t("about.pwa.hint"); }
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  function bind() {
+    $("#btnTools").addEventListener("click", () => openDrawer("source"));
+  $("#btnQuickUpload").addEventListener("click", () => {
+    location.href = "./analysis.html";
+  });
+    $("#btnToAnalysis").addEventListener("click", () => { location.href = "./analysis.html"; });
+    $("#drawerClose").addEventListener("click", closeDrawer);
+    $("#drawer").addEventListener("click", (e) => { if (e.target.id === "drawer") closeDrawer(); });
+    $$(".tab").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+    $("#fbFab").addEventListener("click", () => openDrawer("fb"));
+    $("#btnLogin").addEventListener("click", openLogin);
+    $("#btnLogin2").addEventListener("click", openLogin);
+    $("#loginClose").addEventListener("click", closeLogin);
+    $("#loginSubmit").addEventListener("click", doLogin);
+    $("#loginOut").addEventListener("click", doLogout);
+    $("#loginSheet").addEventListener("click", (e) => { if (e.target.id === "loginSheet") closeLogin(); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { closeDrawer(); closeLogin(); }
+    });
+
+    $("#btnUpload").addEventListener("click", uploadVideo);
+    $("#btnSwitchCam").addEventListener("click", switchCam);
+    $("#btnReplay2").addEventListener("click", replay);
+    $("#btnRef").addEventListener("click", recapture);
+    $("#btnPhoneCam").addEventListener("click", startPhoneCam);
+    bindLiveView();
+
+    $("#fbSubmit").addEventListener("click", fbSubmit);
+    $("#fbCopy").addEventListener("click", () => {
+      const text = ($("#fbText").value || "").trim();
+      const p = { type: $("#fbType").value, text, contact: $("#fbContact").value, name: "", lang: I.lang(), time: new Date().toLocaleString(), ua: navigator.userAgent };
+      copyText(fbText(p));
+      $("#fbStatus").textContent = t("fb.copied");
+    });
+    $("#fbExport").addEventListener("click", fbExport);
+
+    $("#btnPwa").addEventListener("click", pwaInstall);
+    $("#btnCopyUrl").addEventListener("click", () => {
+      copyText(location.href);
+      $("#aboutStatus").textContent = t("about.copied");
+    });
+  }
+
+  /* ---------- 启动 ---------- */
+  tickClock();
+  setInterval(tickClock, 1000);
+  bindLang();
+  bind();
+  renderAcct();
+  loadSeats();
+  loadSources();
+  renderAbout();
+  fbFlush();
+  setInterval(loadPreference, 60000);
+})();
+</script>
+</body>
+</html>
