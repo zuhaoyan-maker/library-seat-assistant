@@ -559,6 +559,7 @@ footer p:last-child { margin-bottom: 0; }
 
     <div class="tabpane" id="pane-fb">
       <h4 data-i18n="fb.title">意见反馈</h4>
+      <p class="hint" data-i18n="fb.nodata"></p>
       <div class="fld"><label data-i18n="fb.type"></label>
         <select id="fbType">
           <option value="bug" data-i18n="fb.type.bug">识别不准</option>
@@ -635,6 +636,7 @@ footer p:last-child { margin-bottom: 0; }
         pushSnap();
         return reply({ok:true,status:'ok'});
       }
+      if(u.indexOf('/api/feedback')>=0) return reply({}, false);
       return reply({ok:true,status:'ok',file:'demo.mp4'});
     }
 
@@ -736,7 +738,8 @@ footer p:last-child { margin-bottom: 0; }
       "fb.copy": "复制反馈全文",
       "fb.export": "导出本机记录",
       "fb.sent": "已提交，谢谢",
-      "fb.queued": "网络不通，已存到本机，下次自动补交",
+      "fb.queued": "公开演示版没有服务器，反馈只保存在这台设备，不会发到任何邮箱；点「导出本机记录」可以取回。",
+      "fb.nodata": "公开演示版没有服务器：反馈不会发送到任何邮箱，也不会自动补交。你可以「复制反馈全文」自己发，或「导出本机记录」取回。",
       "fb.empty": "写点内容再提交",
       "fb.copied": "已复制",
       "about.title": "关于这一版",
@@ -831,7 +834,8 @@ footer p:last-child { margin-bottom: 0; }
       "fb.copy": "Copy full message",
       "fb.export": "Export local log",
       "fb.sent": "Sent, thank you",
-      "fb.queued": "Offline, saved on this device and will retry",
+      "fb.queued": "This public demo has no server: feedback is saved on this device only. Use \"Export local log\" to retrieve it.",
+      "fb.nodata": "This public demo has no server: feedback is never emailed or auto-resubmitted. Use \"Copy feedback\" to send it yourself, or \"Export local log\" to retrieve it.",
       "fb.empty": "Write something first",
       "fb.copied": "Copied",
       "about.title": "About this build",
