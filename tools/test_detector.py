@@ -22,6 +22,7 @@ from app import config  # noqa: E402
 from app.detectors import DiffSeatObserver, MockObserver  # noqa: E402
 from app.history import HistoryStore  # noqa: E402
 from app.reservations import ReservationStore, decorate_snapshot  # noqa: E402
+from app.corrections import CorrectionStore, apply_corrections  # noqa: E402
 from app.seatmap import default_seatmap, point_in_polygon  # noqa: E402
 from app.state_machine import FREE, OCCUPIED, RoomState  # noqa: E402
 
@@ -188,6 +189,30 @@ def main() -> int:
     check("暂离和预约冲突被标记", snap["seats"][0].get("conflict") == "away")
     check("暂离计数已扣掉", snap["summary"]["away"] == 0)
     rs2.clear()
+
+    print("\n[9] 人工纠错")
+    cs = CorrectionStore(ttl=60)
+    snap2 = {
+        "seats": [{"id": "A1", "state": "free"}, {"id": "A2", "state": "occupied"}],
+        "summary": {"total": 2, "free": 1, "occupied": 1, "away": 0, "unknown": 0},
+    }
+    cs.report("A1", "occupied", "d1", now=1000)
+    apply_corrections(snap2, cs.active(), 1001)
+    check("点『有人』后状态真的变化", snap2["seats"][0]["state"] == "occupied")
+    check("统计同步调整", snap2["summary"]["free"] == 0 and snap2["summary"]["occupied"] == 2)
+    check("标记了人工核对", snap2["seats"][0].get("corrected") == "occupied")
+    cs.sweep(1000 + 61)
+    check("有效期过后自动失效", cs.get("A1") is None)
+
+    print("\n[10] 机位偏移检测")
+    probe = DiffSeatObserver(seatmap, empty)
+    probe.observe(occupied)
+    r_person = probe.global_ratio
+    shifted = np.roll(empty, 120, axis=1)  # 模拟镜头横向移动
+    probe.observe(shifted)
+    r_shift = probe.global_ratio
+    check("有人坐下时整幅变化很小", r_person < 0.3, f"{r_person:.2f}")
+    check("机位偏移时整幅变化很大", r_shift > 0.3, f"{r_shift:.2f}")
 
     print(f"\n{'=' * 46}")
     print(f"  通过 {PASS} / {PASS + FAIL}")

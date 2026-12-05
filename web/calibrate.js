@@ -7,7 +7,35 @@
   const S = { img: null, points: [], seats: [], layout: null, pool: [], loaded: false };
 
   /* ---------- 画面 ---------- */
-  function loadImage() {
+  let imgRetry = 0;
+  const MAX_RETRY = 5;
+
+  async function loadImage() {
+    let res;
+    try {
+      res = await fetch("/api/snapshot.jpg?t=" + Date.now() + "-" + imgRetry, {
+        cache: "no-store",
+      });
+    } catch (e) {
+      return imageFailed("网络中断");
+    }
+
+    if (!res.ok) {
+      // 摄像头刚启动时可能还没出帧（503），自动重试几次
+      const d = await res.json().catch(() => ({}));
+      const reason = d.error || `HTTP ${res.status}`;
+      if (res.status === 503 && imgRetry < MAX_RETRY) {
+        imgRetry++;
+        $("#msg").innerHTML = `等摄像头出画面…（${imgRetry}/${MAX_RETRY}）`;
+        $("#msg").style.display = "";
+        setTimeout(loadImage, 1200);
+        return;
+      }
+      return imageFailed(reason);
+    }
+
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
     const img = new Image();
     img.onload = () => {
       S.img = img;
@@ -15,17 +43,28 @@
       cv.height = img.naturalHeight;
       $("#msg").style.display = "none";
       cv.style.display = "block";
+      imgRetry = 0;
       redraw();
+      URL.revokeObjectURL(url);
     };
     img.onerror = () => {
-      $("#msg").innerHTML =
-        "拿不到画面。<br>" +
-        "· 用 <code>--source none</code> 启动时只能上传录像<br>" +
-        "· 用摄像头时确认已授权，且没被其他程序占用";
-      $("#msg").style.display = "";
-      cv.style.display = "none";
+      URL.revokeObjectURL(url);
+      imageFailed("图片解码失败");
     };
-    img.src = "/api/snapshot.jpg?t=" + Date.now();
+    img.src = url;
+  }
+
+  function imageFailed(reason) {
+    // 把完整地址也显示出来：直接粘到地址栏就能复现，
+    // 也能一眼看出请求到底发给了哪个服务。
+    const url = location.origin + "/api/snapshot.jpg";
+    $("#msg").innerHTML =
+      `拿不到画面：${reason}<br>` +
+      `请求地址：<a href="${url}" target="_blank" style="color:#93c5fd">${url}</a><br>` +
+      "· 用 <code>--source none</code> 启动时只能上传录像<br>" +
+      "· 用摄像头时确认已授权，且没被其他程序占用";
+    $("#msg").style.display = "";
+    cv.style.display = "none";
   }
 
   function redraw() {
@@ -104,9 +143,13 @@
       label = tpl.label;
       tags = tpl.tags || [];
     } else {
-      let n = S.seats.length + 1;
-      while (used.has("A" + n)) n++;
-      id = label = "A" + n;
+      // 池子空了：沿用最后一个座位的前缀继续编号（B2 之后就是 B3）
+      const last = S.seats[S.seats.length - 1];
+      const m = last ? String(last.id).match(/^([A-Za-z\u4e00-\u9fa5]+)(\d+)$/) : null;
+      const prefix = m ? m[1] : "A";
+      let n = 1;
+      while (used.has(prefix + n)) n++;
+      id = label = prefix + n;
       tags = [];
     }
     S.seats.push({ id, label, polygon: S.points.slice(), tags });
@@ -133,9 +176,29 @@
     box.innerHTML = S.seats
       .map(
         (s) =>
-          `<span class="tag">${s.id}<button data-del="${s.id}" aria-label="删除">×</button></span>`
+          `<span class="tag"><b data-rename="${s.id}" title="点击改名" ` +
+          `style="cursor:pointer;text-decoration:underline dotted">${s.id}</b>` +
+          `<button data-del="${s.id}" aria-label="删除">×</button></span>`
       )
       .join("");
+
+    box.querySelectorAll("[data-rename]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const old = b.dataset.rename;
+        const val = (prompt(`把 ${old} 改成什么编号？\n（例如 B3、C8）`, old) || "").trim();
+        if (!val || val === old) return;
+        if (S.seats.some((s) => s.id === val)) {
+          alert("这个编号已经用过了");
+          return;
+        }
+        const seat = S.seats.find((s) => s.id === old);
+        seat.id = val;
+        seat.label = val;
+        renderList();
+        redraw();
+      })
+    );
+
     box.querySelectorAll("[data-del]").forEach((b) =>
       b.addEventListener("click", () => {
         S.seats = S.seats.filter((s) => s.id !== b.dataset.del);
@@ -189,7 +252,13 @@
       }
       const d = await r.json();
       if (d.frame) {
-        $("#res").textContent = `画面 ${d.frame.w}×${d.frame.h}`;
+        let t = `画面 ${d.frame.w}×${d.frame.h}`;
+        if (typeof d.scene_drift === "number" && d.scene_drift > 0) {
+          const pct = Math.round(d.scene_drift * 100);
+          t += ` · 整体变化 ${pct}%`;
+          if (pct >= 30) t += "（机位可能被移动，建议重拍空镜）";
+        }
+        $("#res").textContent = t;
       }
       const entries = Object.entries(d.scores || {});
       if (!entries.length) {
@@ -239,7 +308,11 @@
         status.textContent = "失败：" + (d.error || xhr.status);
         return;
       }
-      status.innerHTML = `已开始分析 <b>${d.file}</b> · 正在取第一帧当空镜…`;
+      let note = "";
+      if (d.duration) note += ` · ${d.duration} 秒`;
+      if (d.auto_fast) note += " · 时长不足，已自动用演示时序";
+      status.innerHTML =
+        `已开始分析 <b>${d.file}</b>${note}` + "<br>正在取第一帧当空镜…";
       setTimeout(() => {
         loadImage();
         status.innerHTML += `<br><a href="/">→ 去首页看效果</a>`;
@@ -287,13 +360,15 @@
         return;
       }
       alert("已把当前画面存为空镜。请确保此刻房间是空的。");
-      setTimeout(loadImage, 600);
+      imgRetry = 0;
+      loadImage();
     });
 
     $("#btnReload").addEventListener("click", () => {
       $("#msg").innerHTML = "正在取一帧画面…<br><span style=\"font-size:11px\">" +
         "（如果是摄像头模式，这一步会用到摄像头）</span>";
       $("#msg").style.display = "";
+      imgRetry = 0;
       loadImage();
     });
     $("#btnFinish").addEventListener("click", finishSeat);

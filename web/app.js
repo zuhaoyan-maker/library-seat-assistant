@@ -65,7 +65,15 @@
 
     $("#room").textContent = snap.room || "自习室";
     $("#mode").textContent = MODE_TEXT[snap.mode] || snap.mode || "—";
-    if (snap.source) $("#sub").textContent = `实时分析 · ${snap.source}`;
+    const isVideo = /\.(mp4|mov|m4v|avi|mkv|webm)$/i.test(snap.source || "");
+    $("#btnReplay").style.display = isVideo ? "inline-block" : "none";
+
+    if (snap.source) {
+      $("#sub").textContent =
+        `实时分析 · ${snap.source}` +
+        (snap.fast ? " · 演示时序" : "") +
+        (snap.ended ? " · 已播完" : "");
+    }
 
     const sm = snap.summary || {};
     $("#nFree").textContent = sm.free ?? "-";
@@ -83,12 +91,39 @@
     setLive(live ? "on" : "warn");
   }
 
+  const DRIFT_WARN = 0.3; // 整幅画面变化超过 30% 就认为机位动了
+
   function renderAlert(snap) {
     const el = $("#alert");
     let msg = "";
+
+    // 优先级最高：机位偏移会让所有座位同时误判，比任何单座问题都严重
+    if (
+      (snap.camera === "ok" || snap.camera === "mock") &&
+      typeof snap.scene_drift === "number" &&
+      snap.scene_drift >= DRIFT_WARN
+    ) {
+      msg =
+        `<strong>画面变化异常（${Math.round(snap.scene_drift * 100)}%）。</strong>` +
+        "摄像头可能被移动过，或光照整体变了——此刻所有座位的判断都不可信。" +
+        '请到 <a href="/calibrate">标定页</a> 重新点「拍空镜」。';
+      el.innerHTML = msg;
+      el.classList.remove("hidden");
+      return;
+    }
+
     switch (snap.camera) {
       case "offline":
-        msg = "<strong>相机离线。</strong>当前没有任何数据，请检查电源和连接线。";
+        msg =
+          "<strong>相机离线。</strong>请检查连接线，并确认没有别的程序占用摄像头" +
+          "（腾讯会议 / Zoom / 微信视频 / Photo Booth）。<br>" +
+          '<button class="btn small-btn" id="btnReconnect" style="margin-top:8px">' +
+          "重试连接摄像头</button>";
+        break;
+      case "ended":
+        msg =
+          "<strong>视频已播放完毕。</strong>分析结果停留在最后一帧，不再更新。" +
+          "重新上传可再分析一遍；接摄像头时才是持续实时分析。";
         break;
       case "stalled":
         msg = "<strong>画面卡住了。</strong>超过 8 秒没有新画面，下面的状态可能已经过时。";
@@ -106,6 +141,19 @@
     }
     if (msg) {
       el.innerHTML = msg;
+      const b = el.querySelector("#btnReconnect");
+      if (b) {
+        b.onclick = async () => {
+          b.disabled = true;
+          b.textContent = "正在连接…";
+          const r = await fetch("/api/camera/reconnect", { method: "POST" });
+          const d = await r.json().catch(() => ({}));
+          toast(
+            d.ok ? "摄像头已连上" : `还是不行：${d.status || d.error || "未知"}`,
+            d.ok ? "ok" : "err"
+          );
+        };
+      }
       el.classList.remove("hidden");
     } else {
       el.classList.add("hidden");
@@ -235,11 +283,17 @@
       $(".sid", el).textContent = seat.label;
       $(".st", el).textContent = STATE_TEXT[ds] || ds;
       el.classList.toggle("conflict", !!seat.conflict);
+      el.classList.toggle("corrected", !!seat.corrected);
       if (ds === "reserved") {
         applyCountdown(el, seat);
       } else {
         el.classList.remove("urgent");
-        $(".ago", el).textContent = seat.state === "unknown" ? "无数据" : ago(seat.updated);
+        $(".ago", el).textContent =
+          seat.state === "unknown"
+            ? "无数据"
+            : seat.corrected
+            ? "人工核对"
+            : ago(seat.updated);
       }
       el.title = `${seat.label}${
         seat.tags && seat.tags.length ? " · " + seat.tags.join(" / ") : ""
@@ -438,9 +492,14 @@
   }
 
   async function reserveSeat(id) {
-    const name = prompt("留个称呼，别人看到就知道是谁约的（可以留空）", myName());
-    if (name === null) return;
-    localStorage.setItem("seat_name", (name || "同学").trim().slice(0, 12) || "同学");
+    // 名字只问一次：第二次预约直接用记住的称呼，
+    // 演示录屏时就不会弹出原生输入框。
+    const saved = localStorage.getItem("seat_name");
+    if (!saved) {
+      const name = prompt("留个称呼，别人看到就知道是谁约的（可以留空）", "同学");
+      if (name === null) return;
+      localStorage.setItem("seat_name", (name || "同学").trim().slice(0, 12) || "同学");
+    }
     const res = await fetch("/api/reserve", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -513,6 +572,12 @@
       html = '<div class="muted small">看不到这个座位的情况，暂时不能预约</div>';
     }
 
+    if (seat.corrected && ds !== "reserved") {
+      html =
+        `<div class="corr-line">你看到的"${STATE_TEXT[seat.corrected]}"来自人工核对，` +
+        `5 分钟后自动交还摄像头。</div>` + html;
+    }
+
     const box = $("#sheetReserve");
     box.innerHTML = html;
     const b1 = $("#btnReserve");
@@ -534,20 +599,34 @@
 
   async function report(says) {
     if (!S.sel) return;
+    const id = S.sel;
     try {
-      await fetch("/api/report", {
+      const res = await fetch("/api/report", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seat_id: S.sel, says }),
+        body: JSON.stringify({ seat_id: id, says, device: deviceId() }),
       });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast(d.error || "提交失败", "err");
+        return;
+      }
+      toast(says === "person" ? "已标记为有人，5 分钟内以此为准" : "已标记为空位，5 分钟内以此为准", "ok");
+      // 关掉弹层，否则遮罩挡住页面，看不出卡片已经变了
+      closeSheet();
     } catch (e) {
-      /* 忽略 */
+      toast("提交失败，检查网络", "err");
     }
-    closeSheet();
   }
 
   /* ---------- 启动 ---------- */
   function boot() {
+    $("#btnReplay").addEventListener("click", async () => {
+      const r = await fetch("/api/replay", { method: "POST" });
+      const d = await r.json().catch(() => ({}));
+      toast(d.ok ? "已从头重播" : d.message || d.error || "重播失败", d.ok ? "ok" : "err");
+    });
+
     $("#sheetClose").addEventListener("click", closeSheet);
     $("#sheet").addEventListener("click", (e) => {
       if (e.target.id === "sheet") closeSheet();

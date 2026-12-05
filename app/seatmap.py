@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,9 +59,23 @@ class SeatMap:
         )
 
     # ---------- 持久化 ----------
-    def save(self, path: Path) -> None:
+    def save(self, path: Path, backup: bool = True) -> None:
         self.updated = time.time()
         path.parent.mkdir(parents=True, exist_ok=True)
+
+        # 覆盖前先存一份历史版本。标定一次要十几分钟，
+        # 误点「清空全部」再保存就直接没了。
+        if backup and path.exists():
+            try:
+                bdir = path.parent / "backups"
+                bdir.mkdir(parents=True, exist_ok=True)
+                stamp = time.strftime("%Y%m%d-%H%M%S")
+                shutil.copy2(path, bdir / f"{path.stem}-{stamp}.json")
+                olds = sorted(bdir.glob(f"{path.stem}-*.json"))
+                for f in olds[:-10]:  # 只留最近 10 份
+                    f.unlink()
+            except OSError:
+                pass
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
         tmp.replace(path)

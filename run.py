@@ -39,6 +39,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--layout", default="grid", choices=["grid", "room15"],
                    help="grid=规则网格；room15=7 个隔断位 + 两张四人桌")
     p.add_argument("--reset-seatmap", action="store_true", help="丢弃现有座位图重新生成")
+    p.add_argument("--person", type=float, default=None,
+                   help="判定'有人'的阈值（默认 0.20，画面噪点多时调高到 0.28）")
+    p.add_argument("--belonging", type=float, default=None,
+                   help="判定'有物品'的阈值（默认 0.06）")
     p.add_argument("--fast", action="store_true",
                    help="缩短状态机时序（4s/15s），用视频演示时能看到变化；真机不要用")
     p.add_argument("--admin-token", default=None,
@@ -49,11 +53,16 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
 
+    if args.person is not None:
+        config.PERSON_RATIO = args.person
+    if args.belonging is not None:
+        config.BELONGING_RATIO = args.belonging
+    if args.person is not None or args.belonging is not None:
+        print(f"[init] 阈值：人={config.PERSON_RATIO} 物品={config.BELONGING_RATIO}")
+
     if args.fast:
         # 演示视频里的人只坐几十秒，用真实时序（15s/180s）根本看不出变化
-        config.ON_SEC = 4.0
-        config.OFF_SEC = 15.0
-        config.AWAY_MEMORY_SEC = 120.0
+        config.apply_fast_timing()
         print("[init] --fast：状态机时序缩短为 4s 判占用 / 15s 判空")
 
     seatmap = None if args.reset_seatmap else SeatMap.load(config.SEATMAP_FILE)

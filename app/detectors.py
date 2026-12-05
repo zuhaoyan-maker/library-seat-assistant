@@ -47,6 +47,7 @@ class DiffSeatObserver(SeatObserver):
         self._shape: tuple[int, ...] | None = None
         self._masks: dict[str, tuple[np.ndarray, int]] = {}
         self.last_scores: dict[str, float] = {}
+        self.global_ratio = 0.0  # 整幅画面的变化比例：用来发现"机位被移动"
         self._build_masks(reference_bgr.shape)
 
     def reframe(self, seatmap: SeatMap, reference_bgr: np.ndarray) -> None:
@@ -102,6 +103,10 @@ class DiffSeatObserver(SeatObserver):
         changed = (delta > config.DIFF_THRESHOLD).astype(np.uint8)
         # 去掉孤立噪点（相机噪点、飞虫）
         changed = cv2.morphologyEx(changed, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+
+        # 整幅画面的变化比例。正常有人坐下大约 5~15%；
+        # 一旦超过 30%，基本可以断定镜头被碰过或光照整体变了。
+        self.global_ratio = float(changed.mean())
 
         out: dict[str, Observation] = {}
         for sid, (mask, area) in self._masks.items():

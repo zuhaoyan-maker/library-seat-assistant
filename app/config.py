@@ -24,8 +24,11 @@ ON_SEC = float(os.environ.get("SEAT_ON_SEC", 15))
 OFF_SEC = float(os.environ.get("SEAT_OFF_SEC", 180))
 # 多久没有新观测 -> 判定数据不可用
 STALE_SEC = float(os.environ.get("SEAT_STALE_SEC", 45))
-# 检测到物品的记忆时长：超过这个时间没人，就从"暂离"转"空位"
-AWAY_MEMORY_SEC = float(os.environ.get("SEAT_AWAY_MEMORY_SEC", 900))
+# 物品证据的有效窗口（秒）。
+# 原来的 900 秒太长：有人路过蹭一下，2 分钟后判空时这条记忆还没过期，
+# 那个座位就会被误判成"暂离"。真实的书包会一直留在画面里，
+# 每帧都在刷新这个时间戳，所以缩短窗口不影响真正的占座。
+AWAY_MEMORY_SEC = float(os.environ.get("SEAT_AWAY_MEMORY_SEC", 120))
 
 # ---- 采集参数 ----
 TICK_SEC = float(os.environ.get("SEAT_TICK_SEC", 2.0))
@@ -36,3 +39,21 @@ HISTORY_INTERVAL_SEC = 30.0
 PERSON_RATIO = float(os.environ.get("SEAT_PERSON_RATIO", 0.20))
 BELONGING_RATIO = float(os.environ.get("SEAT_BELONGING_RATIO", 0.06))
 DIFF_THRESHOLD = int(os.environ.get("SEAT_DIFF_THRESHOLD", 26))
+
+
+# 是否在使用"演示时序"（短视频用）
+FAST_TIMING = False
+
+
+def apply_fast_timing() -> None:
+    """缩短状态机时序。
+
+    真实场景 15s/180s 是对的：人起身拿书、接水都不该立刻变空位。
+    但一段 1 分钟的视频里根本凑不出 180 秒的"没人"，所以演示视频必须用短时序，
+    否则座位永远是占用状态。
+    """
+    global ON_SEC, OFF_SEC, AWAY_MEMORY_SEC, FAST_TIMING
+    ON_SEC = 4.0
+    OFF_SEC = 15.0
+    AWAY_MEMORY_SEC = 45.0
+    FAST_TIMING = True

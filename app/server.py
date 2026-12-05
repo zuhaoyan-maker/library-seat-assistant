@@ -238,16 +238,38 @@ class Handler(BaseHTTPRequestHandler):
                 return self._err(400, msg)
             return self._json({"ok": True})
 
+        if path == "/api/replay":
+            try:
+                ok, msg = app.replay_source()
+            except Exception as exc:
+                return self._err(500, f"重播失败：{exc}")
+            return self._json({"ok": ok, "message": msg})
+
+        if path == "/api/camera/reconnect":
+            try:
+                ok, status = app.reconnect_camera()
+            except Exception as exc:
+                return self._err(500, f"重连失败：{exc}")
+            return self._json({"ok": ok, "status": status})
+
         if path == "/api/report":
             body = self._read_json()
             seat_id = str(body.get("seat_id", ""))
             says = str(body.get("says", ""))
             if says not in ("person", "empty"):
                 return self._err(400, "says 必须是 person 或 empty")
-            app.reports.append({"ts": time.time(), "seat_id": seat_id, "says": says})
-            del app.reports[:-500]
-            print(f"[report] {seat_id} -> {says}")
-            return self._json({"ok": True})
+            owner = str(body.get("device", ""))[:64]
+            ok, msg = app.report(seat_id, owner, says)
+            if not ok:
+                return self._err(400, msg)
+            c = app.corrections.get(seat_id)
+            return self._json(
+                {
+                    "ok": True,
+                    "state": c.state if c else None,
+                    "until": c.expires if c else None,
+                }
+            )
 
         if path == "/api/seatmap":
             if not self._is_admin():
@@ -323,11 +345,19 @@ class Handler(BaseHTTPRequestHandler):
 
         print(f"[upload] {fname}  {got / 1024 / 1024:.1f} MB")
         try:
-            self.app.switch_source(str(dest))
+            info = self.app.switch_source(str(dest)) or {}
         except Exception as exc:
             return self._err(500, f"切换视频失败：{exc}")
 
-        return self._json({"ok": True, "file": fname, "bytes": got})
+        return self._json(
+            {
+                "ok": True,
+                "file": fname,
+                "bytes": got,
+                "duration": round(float(info.get("duration") or 0), 1),
+                "auto_fast": bool(info.get("auto_fast")),
+            }
+        )
 
     # ---------------- SSE ----------------
     def _sse(self) -> None:
