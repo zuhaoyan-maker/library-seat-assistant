@@ -1,16 +1,3 @@
-> ## 打开网站（不用装任何东西）
-> **https://zuhaoyan-maker.github.io/library-seat-assistant/**
->
-> 手机扫二维码直接打开：
->
-> <img src="docs/qrcode.png" width="170" alt="网站二维码">
->
-> 录像分析页：https://zuhaoyan-maker.github.io/library-seat-assistant/analysis.html
->
-> `docs/` 里是公开演示站，座位总览与录像分析都在页面内，任何时间打开都能用。`github.com/...` 是代码页，上面那个 `github.io` 网址才是网站。
-
----
-
 # 自习室座位实时助手（试点版）
 
 一间自习室、15 个座位、一台架在支架上的相机 —— 实时显示哪些位置空着，
@@ -25,6 +12,19 @@
 
 **设计红线**：画面只在本机处理，不上传、不落盘、不做人脸。网页上永远不出现视频，
 只有"这个座位现在算不算被占"。
+
+---
+
+> ## 打开网站（不用装任何东西）
+> **https://zuhaoyan-maker.github.io/library-seat-assistant/**
+>
+> 手机扫二维码直接打开：
+>
+> <img src="docs/qrcode.png" width="170" alt="网站二维码">
+>
+> 录像分析页：https://zuhaoyan-maker.github.io/library-seat-assistant/analysis.html
+>
+> `docs/` 里是公开演示站，座位总览与录像分析都在页面内，任何时间打开都能用。`github.com/...` 是代码页，上面那个 `github.io` 网址才是网站。
 
 ---
 
