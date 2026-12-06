@@ -260,12 +260,21 @@ class App:
         mode: str = "diff",
         source: int | str = 0,
         admin_token: str | None = None,
+        autostart: bool = True,
     ):
         self.mode = mode
         self.admin_token = admin_token
         self.seatmap = seatmap
         self.room = RoomState(seatmap)
-        self.source = FrameSource(source)
+
+        # 摄像头默认挂起：打开网页后要用户选设备、点「开始」才真的启动。
+        # 程序启动就抢摄像头会让人措手不及（会议中、刚插上就被占用）。
+        self._pending_camera = (
+            source if (not autostart and isinstance(source, int)) else None
+        )
+        self.source = FrameSource(
+            None if self._pending_camera is not None else source
+        )
         # 演示/视频数据单独存，别污染真实房间的历史和预测基线
         self.history = HistoryStore(path=self._history_path())
         self.corrections = CorrectionStore()
@@ -274,7 +283,6 @@ class App:
                                     else "reservations.json")
         )
 
-        self.source = FrameSource(source)
         self.reference: np.ndarray | None = None
         self.observer: SeatObserver | None = None
 
@@ -285,7 +293,11 @@ class App:
         self._forecast_cache: tuple[float, dict] = (0.0, {})
         self.reports: list[dict] = []
 
-        if mode != "mock":
+        if mode != "mock" and self._pending_camera is not None:
+            # 等用户点「开始」再打开摄像头，这里什么都不做
+            self.observer = None
+            self._auto_reference = False
+        elif mode != "mock":
             # 视频源永远用"自己第一帧"当空镜。
             # 摄像头那张 reference.jpg 是另一个场景，拿它当基准会把整幅画面判成变化。
             if not self.source.is_file:
@@ -337,6 +349,8 @@ class App:
     def source_label(self) -> str:
         if self.mode == "mock":
             return "演示数据"
+        if getattr(self, "_pending_camera", None) is not None:
+            return f"摄像头 {self._pending_camera}（待启动）"
         if self.source.disabled:
             return "未接相机"
         s = self.source.source
@@ -367,6 +381,8 @@ class App:
     def camera_status(self) -> str:
         if self.mode == "mock":
             return "mock"
+        if getattr(self, "_pending_camera", None) is not None:
+            return "idle"
         if self.source.disabled:
             return "disabled"
         if getattr(self.source, "ended", False):
@@ -646,6 +662,71 @@ class App:
         self.reservations.clear()
         self.corrections.clear()
         return True, "ok"
+
+    def _refresh_snapshot(self) -> None:
+        """把当前状态重新打包成快照，页面不用等下一个 tick。"""
+        snap = self.room.snapshot()
+        self._decorate(snap, time.time())
+        snap.update(
+            {
+                "mode": self.mode,
+                "camera": self.camera_status(),
+                "observer": getattr(self.observer, "name", "-"),
+                "has_reference": self.reference is not None,
+                "source": self.source_label(),
+            }
+        )
+        self._snapshot = snap
+
+    def start_camera(self, index: int) -> tuple[bool, str]:
+        """用户点了「开始」才打开摄像头。
+
+        启动前 self._pending_camera 挂着编号，camera_status() 返回 idle；
+        启动后清空，状态机、历史、预约全部重新开始。
+        """
+        try:
+            index = int(index)
+        except (TypeError, ValueError):
+            return False, "摄像头编号不对"
+        if index < 0:
+            return False, "摄像头编号不对"
+
+        old = self.source
+        old.stop()          # 锁外 join，否则采集线程置帧会互等
+        with self._lock:
+            self._pending_camera = None
+            new = FrameSource(index)
+            self.source = new
+
+            if self.mode == "mock":
+                self.mode = "diff"
+            self.room = RoomState(self.seatmap)
+            self.history = HistoryStore(path=self._history_path())
+            self.corrections = CorrectionStore()
+            self.reservations = ReservationStore(path=config.DATA_DIR / "reservations.json")
+            self._advice_cache = (0.0, {})
+            self._forecast_cache = (0.0, {})
+            self._auto_reference = False
+
+            # 摄像头沿用之前标定好的空镜
+            self.reference = None
+            ref_path = config.REFERENCE_FILE
+            if ref_path.exists():
+                img = cv2.imread(str(ref_path))
+                if img is not None:
+                    self.reference = img
+            self.observer = build_observer(self.mode, self.seatmap, self.reference)
+
+            new.preopen()   # 主线程触发授权
+            if new.status == "offline":
+                # 别再让后台线程去申请授权：macOS 上会从非主线程调 AVFoundation
+                os.environ["OPENCV_AVFOUNDATION_SKIP_AUTH"] = "1"
+            new.start()
+            self._refresh_snapshot()
+
+            ok = new.status != "offline"
+            print(f"[camera] 用户启动摄像头 {index} → {'ok' if ok else '打不开'}")
+            return ok, "ok" if ok else "offline"
 
     def reconnect_camera(self) -> tuple[bool, str]:
         """重新打开摄像头，不用重启进程。

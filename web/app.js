@@ -113,6 +113,18 @@
     }
 
     switch (snap.camera) {
+      case "idle":
+        msg =
+          "<strong>摄像头还没有启动。</strong>在你点「开始」之前，程序不会打开摄像头。" +
+          '<div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">' +
+          '<select id="camPick" style="padding:5px 8px;border:1px solid #d8d8d8;border-radius:8px;background:#fff">' +
+          [0, 1, 2, 3].map((i) => `<option value="${i}">摄像头 ${i}</option>`).join("") +
+          "</select>" +
+          '<button class="btn small-btn" id="btnStartCam">开始分析</button>' +
+          "</div>" +
+          '<div style="margin-top:6px;font-size:12px;color:#8a8a8a">' +
+          "内置摄像头一般是 0，外接 USB 通常是 1 或 2；选错了下面会提示「相机离线」。</div>";
+        break;
       case "offline":
         msg =
           "<strong>相机离线。</strong>请检查连接线，并确认没有别的程序占用摄像头" +
@@ -141,6 +153,27 @@
     }
     if (msg) {
       el.innerHTML = msg;
+      const sb = el.querySelector("#btnStartCam");
+      if (sb) {
+        sb.onclick = async () => {
+          const idx = Number(($("#camPick") || {}).value || 0);
+          sb.disabled = true;
+          sb.textContent = "正在启动…";
+          const r = await fetch("/api/camera/start", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ index: idx }),
+          });
+          const d = await r.json().catch(() => ({}));
+          if (d.ok) {
+            toast("摄像头已启动", "ok");
+          } else {
+            toast("这个摄像头打不开，换一个编号试试", "err");
+            sb.disabled = false;
+            sb.textContent = "开始分析";
+          }
+        };
+      }
       const b = el.querySelector("#btnReconnect");
       if (b) {
         b.onclick = async () => {

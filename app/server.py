@@ -238,6 +238,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._err(400, msg)
             return self._json({"ok": True})
 
+        if path == "/api/camera/start":
+            data = self._read_json()
+            try:
+                ok, msg = app.start_camera(int(data.get("index", 0)))
+            except Exception as exc:
+                return self._err(500, f"启动摄像头失败：{exc}")
+            return self._json({"ok": ok, "status": msg})
+
         if path == "/api/replay":
             try:
                 ok, msg = app.replay_source()

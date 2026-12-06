@@ -18,9 +18,9 @@
 > ## 打开网站（不用装任何东西）
 > **https://zuhaoyan-maker.github.io/library-seat-assistant/**
 >
-> 手机扫二维码直接打开：
+> 手机扫二维码直接打开（这张图可以直接转发到微信）：
 >
-> <img src="docs/qrcode.png" width="170" alt="网站二维码">
+> <img src="docs/qrcode-card.png" width="230" alt="二维码卡片：网址 + 二维码">
 >
 > 录像分析页：https://zuhaoyan-maker.github.io/library-seat-assistant/analysis.html
 >
@@ -71,6 +71,24 @@ python3 run.py --reset-seatmap --layout room15
 
 上传的视频**只播一遍，播完停在最后一帧**，分析结果定格不消失；
 接摄像头（`--source 0`）时才是持续实时分析。
+
+#### 摄像头不会自动打开
+
+`--source 0` 启动后，程序**不会立刻占用摄像头**。打开网页会看到：
+
+```
+摄像头还没有启动。在你点「开始」之前，程序不会打开摄像头。
+[摄像头 0 ▾]  [开始分析]
+```
+
+选好设备编号、点「开始分析」，才会真正打开摄像头。这样开会前、
+插上设备时不会突然被程序抢走画面。
+
+想恢复"一启动就打开"的老行为，加 `--autostart`：
+
+```bash
+python3 run.py --source 0 --autostart
+```
 
 **最省事的试用方式**：跑第 2 条，打开
 <http://127.0.0.1:8000/calibrate>，把一段自习室录像拖进去上传。

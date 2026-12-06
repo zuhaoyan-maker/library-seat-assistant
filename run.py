@@ -43,6 +43,8 @@ def parse_args() -> argparse.Namespace:
                    help="判定'有人'的阈值（默认 0.20，画面噪点多时调高到 0.28）")
     p.add_argument("--belonging", type=float, default=None,
                    help="判定'有物品'的阈值（默认 0.06）")
+    p.add_argument("--autostart", action="store_true",
+                   help="启动时立刻打开摄像头（默认不打开，要在网页上点「开始」）")
     p.add_argument("--fast", action="store_true",
                    help="缩短状态机时序（4s/15s），用视频演示时能看到变化；真机不要用")
     p.add_argument("--admin-token", default=None,
@@ -84,7 +86,8 @@ def main() -> int:
 
     mode = "mock" if args.mock else args.mode
     try:
-        app = App(seatmap, mode=mode, source=source, admin_token=args.admin_token)
+        app = App(seatmap, mode=mode, source=source,
+                  admin_token=args.admin_token, autostart=args.autostart)
     except ImportError as exc:
         print(f"[error] 启动 {mode} 模式失败：{exc}")
         print("        没装 ultralytics 时请用默认的 --mode diff，或加 --mock 演示。")
