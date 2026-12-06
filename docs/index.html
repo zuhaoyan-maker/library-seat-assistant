@@ -450,7 +450,7 @@ footer p:last-child { margin-bottom: 0; }
 <section class="card" id="prefCard">
   <h2 data-i18n="pref.title">我常坐的区域</h2>
   <p class="muted" data-i18n="pref.nodata"></p>
-  <p><a class="anlink" href="./analysis.html" data-i18n="pref.goto"></a></p>
+  <p><a class="anlink" href="https://zuhaoyan-maker.github.io/library-seat-assistant/analysis.html" data-i18n="pref.goto"></a></p>
 </section>
 
 <footer>
@@ -1132,7 +1132,7 @@ footer p:last-child { margin-bottom: 0; }
       msg =
         `<strong>画面变化异常（${Math.round(snap.scene_drift * 100)}%）。</strong>` +
         "摄像头可能被移动过，或光照整体变了——此刻所有座位的判断都不可信。" +
-        '请到 <a href="./analysis.html">标定页</a> 重新点「拍空镜」。';
+        '请到 <a href="https://zuhaoyan-maker.github.io/library-seat-assistant/analysis.html">标定页</a> 重新点「拍空镜」。';
       el.innerHTML = msg;
       el.classList.remove("hidden");
       return;
@@ -1156,12 +1156,12 @@ footer p:last-child { margin-bottom: 0; }
         break;
       case "disabled":
         msg =
-          "<strong>没有接相机。</strong>可以在 <a href=\"/calibrate\">标定页</a> 上传一段录像，" +
+          "<strong>没有接相机。</strong>可以在 <a href=\"https://zuhaoyan-maker.github.io/library-seat-assistant/analysis.html\">标定页</a> 上传一段录像，" +
           "或者用 <code>--source 0</code> 接上摄像头。";
         break;
       case "no_reference":
         msg =
-          '<strong>还没拍空镜。</strong>先打开 <a href="./analysis.html">标定页</a>：' +
+          '<strong>还没拍空镜。</strong>先打开 <a href="https://zuhaoyan-maker.github.io/library-seat-assistant/analysis.html">标定页</a>：' +
           "房间空着时点「拍空镜」；没有相机的话，也可以在那里上传一段录像。";
         break;
     }
@@ -2169,9 +2169,9 @@ footer p:last-child { margin-bottom: 0; }
   function bind() {
     $("#btnTools").addEventListener("click", () => openDrawer("source"));
   $("#btnQuickUpload").addEventListener("click", () => {
-    location.href = "./analysis.html";
+    location.href = "https://zuhaoyan-maker.github.io/library-seat-assistant/analysis.html";
   });
-    $("#btnToAnalysis").addEventListener("click", () => { location.href = "./analysis.html"; });
+    $("#btnToAnalysis").addEventListener("click", () => { location.href = "https://zuhaoyan-maker.github.io/library-seat-assistant/analysis.html"; });
     $("#drawerClose").addEventListener("click", closeDrawer);
     $("#drawer").addEventListener("click", (e) => { if (e.target.id === "drawer") closeDrawer(); });
     $$(".tab").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
