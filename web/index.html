@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f8fafc">
 <title>现在有空位吗</title>
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css?v=7">
 </head>
 <body>
 
@@ -22,6 +22,19 @@
     <div class="badge" id="mode">—</div>
   </div>
 </header>
+
+<div class="toolbar" id="toolbar">
+  <div class="cam-group" id="camGroup">
+    <select id="camPick" aria-label="选择摄像头">
+      <option value="0">摄像头 0</option>
+      <option value="1">摄像头 1</option>
+      <option value="2">摄像头 2</option>
+      <option value="3">摄像头 3</option>
+    </select>
+    <button class="btn primary" id="btnStartCam">启动</button>
+  </div>
+  <a class="btn" id="btnUpload" href="/calibrate">上传视频</a>
+</div>
 
 <div class="alert hidden" id="alert" role="status"></div>
 
@@ -84,6 +97,6 @@
   </div>
 </div>
 
-<script src="/app.js"></script>
+<script src="/app.js?v=7"></script>
 </body>
 </html>

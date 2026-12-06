@@ -266,3 +266,53 @@ footer p:last-child { margin-bottom: 0; }
   font-variant-numeric: tabular-nums;
 }
 .score.hot { background: #ffe4e6; border-color: #fecdd3; }
+
+
+/* ---------- 顶部工具栏（启动摄像头 / 上传视频） ---------- */
+.toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+.cam-group {
+  display: none;            /* 摄像头没在跑时才显示 */
+  gap: 8px;
+  align-items: center;
+  background: #fff;
+  border: 1px solid #e6e8ec;
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.cam-group.show { display: inline-flex; }
+.cam-group .tool-label { font-size: 13px; color: #6b7280; }
+.cam-group select {
+  border: 1px solid #d8dce2;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 14px;
+  background: #fff;
+}
+.toolbar .btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 12px;
+  border: 1px solid #e6e8ec;
+  background: #fff;
+  color: #111827;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.toolbar .btn:hover { background: #f6f7f9; }
+.toolbar .btn.primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+.toolbar .btn.primary:hover { background: #1d4ed8; }
+.toolbar .btn[disabled] { opacity: .6; cursor: default; }
+.toolbar .btn.primary[disabled] { background: #93a9d8; border-color: #93a9d8; }
