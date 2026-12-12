@@ -130,7 +130,7 @@
   }
   function stateText(k) { return t("st_" + k) || k; }
   const GROUP_EN = { "隔断位": "Cubicles", "A 桌": "Table A", "B 桌": "Table B" };
-  const ROOM_EN = { "祥波书院D栋1楼自习室": "Xiangbo Hall D · Floor 1 Study Room" };
+  const ROOM_EN = { "祥波书院D栋1楼自习室": "Harmonia College · Block D · Floor 1 Study Room" };
   function roomName(x) {
     if (LANG !== "en") return x || t("room");
     return ROOM_EN[x] || t("room");
@@ -338,11 +338,24 @@
     "还没有数据": "adv_nodata",
     "暂时看不到座位情况": "adv_hidden",
   };
+  // 服务端下发的状态句（插一句中文就漏翻译，所以这里按模式匹配）
+  const ENDED_EN = "Video finished — the result below is the last frame";
+  const REASON_EN = {
+    "相机不在线": "Camera offline",
+    "画面卡住了": "Picture stalled",
+    "还没拍空镜，无法判断": "No reference frame yet — cannot judge",
+    "没有接相机": "No camera connected",
+    "视频已播完": "Video finished",
+    "数据不可用": "Data unavailable",
+  };
   function adviceText(txt) {
     if (!txt) return "—";
     if (LANG === "zh") return txt;
     if (ADVICE_MAP[txt]) return t(ADVICE_MAP[txt]);
-    const m = txt.match(/^(.+)；(.+) 后预计更空$/);
+    if (txt === "视频已播完，下面是最后一帧的结果") return ENDED_EN;
+    let m = txt.match(/^(.+)，暂时看不了座位情况$/);
+    if (m && REASON_EN[m[1]]) return REASON_EN[m[1]] + " — seat data unavailable";
+    m = txt.match(/^(.+)；(.+) 后预计更空$/);
     if (m && ADVICE_MAP[m[1]]) return t(ADVICE_MAP[m[1]]) + t("adv_later", m[2]);
     return txt;
   }
