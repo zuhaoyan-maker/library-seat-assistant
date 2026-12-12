@@ -303,7 +303,7 @@ SEAT_RESERVE_TTL=30 python3 run.py
 | 摄像头 | USB 摄像头（UVC）或 RTSP 地址 | `--source 0` / `--source rtsp://...` |
 | 视频文件 | `.mp4` / `.mov`，1080p 以上，30fps | `--source <路径>`，播放一遍后定格 |
 | 座位标定 | 浏览器里画的 15 个多边形 | 存在 `data/seatmap.json`，自动备份 |
-| 空镜参考帧 | 一张空房间截图 | 存在 `data/reference.jpg` |
+| 空镜参考帧 | 一张空房间截图 | 已随包提供 `data/reference.jpg`；换机位后在标定页重拍 |
 | 用户操作 | 预约 / 取消 / 人工纠错 | 网页点击 |
 
 ### 输出
