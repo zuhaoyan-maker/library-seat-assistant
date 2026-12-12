@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f8fafc">
-<title>现在有空位吗</title>
+<title data-i18n="title">现在有空位吗</title>
 <link rel="stylesheet" href="/style.css?v=7">
 </head>
 <body>
@@ -13,12 +13,13 @@
   <div class="brand">
     <span class="live" id="live" aria-hidden="true"></span>
     <div>
-      <h1 id="room">自习室</h1>
-      <p id="sub">实时座位</p>
+      <h1 id="room" data-i18n="room">自习室</h1>
+      <p id="sub" data-i18n="sub">实时座位</p>
     </div>
   </div>
   <div style="display:flex;gap:8px;align-items:center">
-    <button class="badge" id="btnReplay" style="display:none;cursor:pointer;border:0;font:inherit">重播</button>
+    <button class="badge" id="btnLang" title="Switch language">EN</button>
+    <button class="badge" id="btnReplay" style="display:none;cursor:pointer;border:0;font:inherit" data-i18n="replay">重播</button>
     <div class="badge" id="mode">—</div>
   </div>
 </header>
@@ -26,61 +27,61 @@
 <div class="toolbar" id="toolbar">
   <div class="cam-group" id="camGroup">
     <select id="camPick" aria-label="选择摄像头">
-      <option value="0">摄像头 0</option>
-      <option value="1">摄像头 1</option>
-      <option value="2">摄像头 2</option>
-      <option value="3">摄像头 3</option>
+      <option value="0" data-i18n="cam0">摄像头 0</option>
+      <option value="1" data-i18n="cam1">摄像头 1</option>
+      <option value="2" data-i18n="cam2">摄像头 2</option>
+      <option value="3" data-i18n="cam3">摄像头 3</option>
     </select>
-    <button class="btn primary" id="btnStartCam">启动</button>
+    <button class="btn primary" id="btnStartCam" data-i18n="start">启动</button>
   </div>
-  <a class="btn" id="btnUpload" href="/calibrate">上传视频</a>
+  <a class="btn" id="btnUpload" href="/calibrate" data-i18n="upload">上传视频</a>
 </div>
 
 <div class="alert hidden" id="alert" role="status"></div>
 
 <section class="advice" id="advice">
-  <div class="advice-main" id="adviceText">连接中…</div>
+  <div class="advice-main" id="adviceText" data-i18n="connecting">连接中…</div>
   <div class="advice-sub" id="adviceSub"></div>
 </section>
 
 <section class="stats" aria-label="座位统计">
-  <div class="stat s-free"><b id="nFree">-</b><span>空闲</span></div>
-  <div class="stat s-res"><b id="nRes">-</b><span>预约</span></div>
-  <div class="stat s-occ"><b id="nOcc">-</b><span>在用</span></div>
-  <div class="stat s-away"><b id="nAway">-</b><span>暂离</span></div>
-  <div class="stat s-unk"><b id="nUnk">-</b><span>未知</span></div>
+  <div class="stat s-free"><b id="nFree">-</b><span data-i18n="statFree">空闲</span></div>
+  <div class="stat s-res"><b id="nRes">-</b><span data-i18n="statRes">预约</span></div>
+  <div class="stat s-occ"><b id="nOcc">-</b><span data-i18n="statOcc">在用</span></div>
+  <div class="stat s-away"><b id="nAway">-</b><span data-i18n="statAway">暂离</span></div>
+  <div class="stat s-unk"><b id="nUnk">-</b><span data-i18n="statUnk">未知</span></div>
 </section>
 
 <main>
   <div class="grid-head">
-    <h2>座位</h2>
+    <h2 data-i18n="seats">座位</h2>
     <div class="legend">
-      <i class="k free"></i>空
-      <i class="k res"></i>预约
-      <i class="k occ"></i>占用
-      <i class="k away"></i>暂离
-      <i class="k unk"></i>未知
+      <i class="k free"></i><span data-i18n="stFree">空</span>
+      <i class="k res"></i><span data-i18n="statRes">预约</span>
+      <i class="k occ"></i><span data-i18n="stOcc">占用</span>
+      <i class="k away"></i><span data-i18n="stAway">暂离</span>
+      <i class="k unk"></i><span data-i18n="stUnknown">未知</span>
     </div>
   </div>
   <div class="grid" id="grid" aria-live="polite"></div>
 </main>
 
 <section class="card">
-  <h2>接下来几小时</h2>
-  <div class="fc" id="fc"><span class="muted">加载中…</span></div>
+  <h2 data-i18n="forecast">接下来几小时</h2>
+  <div class="fc" id="fc"><span class="muted" data-i18n="loading">加载中…</span></div>
 </section>
 
 <section class="card">
-  <h2>最近一小时</h2>
+  <h2 data-i18n="hour">最近一小时</h2>
   <canvas id="spark" height="90"></canvas>
-  <p class="muted small" id="sparkNote">每个点代表当时有多少个空位</p>
+  <p class="muted small" id="sparkNote" data-i18n="sparkNote">每个点代表当时有多少个空位</p>
 </section>
 
 <footer>
-  <p><strong>关于隐私</strong></p>
-  <p>本系统只统计"座位有没有人"，画面在设备本地处理，不上传、不保存、不识别任何人脸。
+  <p><strong data-i18n="privacyTitle">关于隐私</strong></p>
+  <p data-i18n="privacyBody">本系统只统计"座位有没有人"，画面在设备本地处理，不上传、不保存、不识别任何人脸。
      如在现场看到摄像头，它只对着桌面和椅面。</p>
-  <p class="muted small">发现不准？点任意座位帮我们纠错，这会直接改进识别。</p>
+  <p class="muted small" data-i18n="privacyTip">发现不准？点任意座位帮我们纠错，这会直接改进识别。</p>
 </footer>
 
 <div class="sheet hidden" id="sheet" role="dialog" aria-modal="true">
@@ -88,12 +89,12 @@
     <h3 id="sheetTitle">A1</h3>
     <p class="muted small" id="sheetMeta"></p>
     <div id="sheetReserve" class="reserve-box"></div>
-    <p class="small">这个座位现在实际情况是？</p>
+    <p class="small" data-i18n="sheetAsk">这个座位现在实际情况是？</p>
     <div class="sheet-actions">
-      <button class="btn" data-says="person">有人</button>
-      <button class="btn" data-says="empty">没人</button>
+      <button class="btn" data-says="person" data-i18n="sheetPerson">有人</button>
+      <button class="btn" data-says="empty" data-i18n="sheetEmpty">没人</button>
     </div>
-    <button class="btn ghost" id="sheetClose">关闭</button>
+    <button class="btn ghost" id="sheetClose" data-i18n="sheetClose">关闭</button>
   </div>
 </div>
 

@@ -8,17 +8,160 @@
     sel: null,
   };
 
-  const STATE_TEXT = { free: "空", reserved: "已约", occupied: "占用", away: "暂离", unknown: "未知" };
-  const MODE_TEXT = { diff: "差分模式", yolo: "视觉模型", mock: "演示数据" };
+  // ---------- 中英切换 ----------
+  const I18N = {
+    zh: {
+      title: "现在有空位吗", room: "自习室", sub: "实时座位", replay: "重播",
+      cam0: "摄像头 0", cam1: "摄像头 1", cam2: "摄像头 2", cam3: "摄像头 3",
+      start: "启动", upload: "上传视频", connecting: "连接中…",
+      statFree: "空闲", statRes: "预约", statOcc: "在用", statAway: "暂离", statUnk: "未知",
+      seats: "座位", stFree: "空", stOcc: "占用", stAway: "暂离", stUnknown: "未知",
+      forecast: "接下来几小时", loading: "加载中…", hour: "最近一小时",
+      sparkNote: "每个点代表当时有多少个空位",
+      privacyTitle: "关于隐私",
+      privacyBody: "本系统只统计\"座位有没有人\"，画面在设备本地处理，不上传、不保存、不识别任何人脸。如在现场看到摄像头，它只对着桌面和椅面。",
+      privacyTip: "发现不准？点任意座位帮我们纠错，这会直接改进识别。",
+      sheetAsk: "这个座位现在实际情况是？", sheetPerson: "有人", sheetEmpty: "没人", sheetClose: "关闭",
+      st_free: "空", st_reserved: "已约", st_occupied: "占用", st_away: "暂离", st_unknown: "未知",
+      mode_diff: "差分模式", mode_yolo: "视觉模型", mode_mock: "演示数据",
+      ago_now: "刚刚", ago_min: (n) => `${n} 分钟前`, ago_hour: (n) => `${n} 小时前`,
+      subLive: (s) => `实时分析 · ${s}`, demoTag: " · 演示时序", endedTag: " · 已播完",
+      advFree: (f, t2) => `当前 ${f}/${t2} 个空位`, advUnk: (n) => `${n} 个座位暂时看不到`,
+      adv_plenty: "现在空位充足，可以直接来", adv_few: "还有位置，但不多",
+      adv_full: "现在满座，建议稍后", adv_nodata: "还没有数据", adv_hidden: "暂时看不到座位情况",
+      adv_later: (x) => `；${x} 后预计更空`,
+      drift: (p) => `<strong>画面变化异常（${p}%）。</strong>摄像头可能被移动过，或光照整体变了——此刻所有座位的判断都不可信。请到 <a href="/calibrate">标定页</a> 重新点「拍空镜」。`,
+      alIdle: "<strong>摄像头还没有启动。</strong>选好设备后点上面的「启动」——在你点之前，程序不会打开摄像头。",
+      alOffline: "<strong>相机离线。</strong>请检查连接线，并确认没有别的程序占用摄像头（腾讯会议 / Zoom / 微信视频 / Photo Booth）。<br>",
+      alEnded: "<strong>视频已播放完毕。</strong>分析结果停留在最后一帧，不再更新。重新上传可再分析一遍；接摄像头时才是持续实时分析。",
+      alStalled: "<strong>画面卡住了。</strong>超过 8 秒没有新画面，下面的状态可能已经过时。",
+      alDisabled: "<strong>没有接相机。</strong>可以在 <a href=\"/calibrate\">标定页</a> 上传一段录像，或者用 <code>--source 0</code> 接上摄像头。",
+      alNoRef: "<strong>还没拍空镜。</strong>先打开 <a href=\"/calibrate\">标定页</a>：房间空着时点「拍空镜」；没有相机的话，也可以在那里上传一段录像。",
+      btnReconnect: "重试连接摄像头", reconnecting: "正在连接…", reconnected: "摄像头已连上",
+      stillBad: (x) => `还是不行：${x}`,
+      camStarted: (i) => `摄像头 ${i} 已启动`, camFailed: (i) => `摄像头 ${i} 打不开，换一个编号试试`,
+      startFailed: (m) => `启动失败：${m}`,
+      metaSystem: (x) => `系统判断：${x}`, metaActual: (x) => `（实际：${x}）`, metaUpdated: (x) => ` · ${x}更新`,
+      reserveMine: "你已预约", reserveOther: (n) => `${n} 已预约`, reserveAfter: " 后自动释放",
+      conflictAway: "摄像头看到这个座位上有物品（暂离），可能被人先占了。",
+      conflictOcc: "摄像头看到这个座位已经有人在坐，可能被人先占了。",
+      cancelResv: "取消预约",
+      reserveBtn: "预约这个座位（保留 10 分钟）",
+      reserveHint: "预约只是先在页面上占个位，不会真的锁住椅子；到了没人坐，10 分钟后自动释放。",
+      noReserveOcc: "这个座位有人，不能预约",
+      noReserveAway: "这个座位东西还在（暂离），不能预约",
+      noReserveUnk: "看不到这个座位的情况，暂时不能预约",
+      correctedLine: (x) => `你看到的"${x}"来自人工核对，5 分钟后自动交还摄像头。`,
+      streamEnded: "视频已播放完毕", started: "已启动",
+      starting: "启动中…", unknownData: "无数据", manualCheck: "人工核对",
+      sparkLive: (n) => `最近一小时空位变化，现在 ${n} 个`,
+      fcEmpty: "数据还不够，先积累几天历史，才能预测",
+      fcNow: "现在", fcFree: "空位", fcChance: (p) => `${p}% 有座`,
+      promptName: "留个称呼，别人看到就知道是谁约的（可以留空）", defaultName: "同学",
+      reserveFailed: "预约失败", cancelFailed: "取消失败", cancelOk: "已取消预约",
+      reservedMin: (n) => `已为你保留 ${n} 分钟`, reservedSec: (n) => `已为你保留 ${n} 秒`,
+      submitFailed: "提交失败", submitFailNet: "提交失败，检查网络",
+      markedPerson: "已标记为有人，5 分钟内以此为准", markedEmpty: "已标记为空位，5 分钟内以此为准",
+      replayed: "已从头重播", replayFailed: "重播失败", switched: "已切换到中文",
+    },
+    en: {
+      title: "Is there a seat free now?", room: "Study room", sub: "Live seats", replay: "Replay",
+      cam0: "Camera 0", cam1: "Camera 1", cam2: "Camera 2", cam3: "Camera 3",
+      start: "Start", upload: "Upload video", connecting: "Connecting…",
+      statFree: "Free", statRes: "Reserved", statOcc: "In use", statAway: "Away", statUnk: "Unknown",
+      seats: "Seats", stFree: "Free", stOcc: "Occupied", stAway: "Away", stUnknown: "Unknown",
+      forecast: "Next few hours", loading: "Loading…", hour: "Last hour",
+      sparkNote: "Each point is the number of free seats at that moment",
+      privacyTitle: "Privacy",
+      privacyBody: "The system only counts whether a seat is taken. Frames are processed on this device: nothing is uploaded, stored, or used for face recognition. The camera only looks at desktops and chair surfaces.",
+      privacyTip: "Something wrong? Tap any seat to correct it — that feedback improves detection.",
+      sheetAsk: "What is the actual situation here?", sheetPerson: "Occupied", sheetEmpty: "Empty", sheetClose: "Close",
+      st_free: "Free", st_reserved: "Reserved", st_occupied: "Occupied", st_away: "Away", st_unknown: "Unknown",
+      mode_diff: "Diff mode", mode_yolo: "Vision model", mode_mock: "Demo data",
+      ago_now: "just now", ago_min: (n) => `${n} min ago`, ago_hour: (n) => `${n} h ago`,
+      subLive: (s) => `Live · ${s}`, demoTag: " · demo timing", endedTag: " · finished",
+      advFree: (f, t2) => `${f} of ${t2} seats free`, advUnk: (n) => `${n} seats not visible`,
+      adv_plenty: "Plenty of seats — you can come now", adv_few: "A few seats left",
+      adv_full: "Full right now — try later", adv_nodata: "No data yet", adv_hidden: "Seat data unavailable",
+      adv_later: (x) => `; expected to be emptier after ${x}`,
+      drift: (p) => `<strong>Scene changed by ${p}%.</strong>The camera may have been moved, or the lighting changed — seat readings cannot be trusted right now. Please re-capture the reference frame on the <a href="/calibrate">calibration page</a>.`,
+      alIdle: "<strong>The camera is not running yet.</strong> Pick a device above and press “Start” — nothing is opened until you do.",
+      alOffline: "<strong>Camera offline.</strong> Check the cable, and make sure no other app is using the camera (Zoom / WeChat video call / Photo Booth).<br>",
+      alEnded: "<strong>Video finished.</strong> The result is frozen at the last frame; upload again to re-run. Only a live camera gives continuous analysis.",
+      alStalled: "<strong>Picture stalled.</strong> No new frame for over 8 seconds — the states below may be out of date.",
+      alDisabled: "<strong>No camera connected.</strong> You can upload a clip on the <a href=\"/calibrate\">calibration page</a>, or restart with <code>--source 0</code>.",
+      alNoRef: "<strong>No reference frame yet.</strong> Open the <a href=\"/calibrate\">calibration page</a> and capture an empty-room frame, or upload a clip there.",
+      btnReconnect: "Reconnect camera", reconnecting: "Connecting…", reconnected: "Camera connected",
+      stillBad: (x) => `Still failing: ${x}`,
+      camStarted: (i) => `Camera ${i} started`, camFailed: (i) => `Cannot open camera ${i} — try another number`,
+      startFailed: (m) => `Failed to start: ${m}`,
+      metaSystem: (x) => `System says: ${x}`, metaActual: (x) => ` (actual: ${x})`, metaUpdated: (x) => ` · updated ${x}`,
+      reserveMine: "Reserved by you", reserveOther: (n) => `Reserved by ${n}`, reserveAfter: " until it is released",
+      conflictAway: "The camera sees belongings on this seat (the occupant stepped away); someone may have taken it.",
+      conflictOcc: "The camera sees someone already sitting here; this seat may have been taken.",
+      cancelResv: "Cancel reservation",
+      reserveBtn: "Reserve this seat (hold 10 min)",
+      reserveHint: "A reservation only marks the seat on this page; it does not lock the chair. If nobody arrives, it is released after 10 minutes.",
+      noReserveOcc: "Someone is sitting here — cannot reserve",
+      noReserveAway: "Belongings are still here (away) — cannot reserve",
+      noReserveUnk: "This seat cannot be seen right now — cannot reserve",
+      correctedLine: (x) => `The “${x}” you see is a manual correction; it returns to the camera after 5 minutes.`,
+      streamEnded: "Video finished", started: "Started",
+      starting: "Starting…", unknownData: "No data", manualCheck: "Manual",
+      sparkLive: (n) => `Free seats over the last hour — now ${n}`,
+      fcEmpty: "Not enough history yet to forecast",
+      fcNow: "Now", fcFree: "free", fcChance: (p) => `${p}% chance`,
+      promptName: "Your name (optional) — others will see who reserved", defaultName: "Student",
+      reserveFailed: "Reservation failed", cancelFailed: "Could not cancel", cancelOk: "Reservation cancelled",
+      reservedMin: (n) => `Held for you for ${n} min`, reservedSec: (n) => `Held for you for ${n} s`,
+      submitFailed: "Submission failed", submitFailNet: "Submission failed — check your connection",
+      markedPerson: "Marked as occupied; this overrides the camera for 5 minutes",
+      markedEmpty: "Marked as empty; this overrides the camera for 5 minutes",
+      replayed: "Replaying from the start", replayFailed: "Replay failed", switched: "Switched to English",
+    },
+  };
+    const URL_LANG = new URLSearchParams(location.search).get("lang");
+  if (URL_LANG === "en" || URL_LANG === "zh") localStorage.setItem("seat_lang", URL_LANG);
+  let LANG = localStorage.getItem("seat_lang") === "en" ? "en" : "zh";
+  function t(k, ...args) {
+    const v = (I18N[LANG] || {})[k] ?? I18N.zh[k];
+    if (v === undefined) return "";
+    return typeof v === "function" ? v(...args) : v;
+  }
+  function stateText(k) { return t("st_" + k) || k; }
+  const GROUP_EN = { "隔断位": "Cubicles", "A 桌": "Table A", "B 桌": "Table B" };
+  const ROOM_EN = { "祥波书院D栋1楼自习室": "Xiangbo Hall D · Floor 1 Study Room" };
+  function roomName(x) {
+    if (LANG !== "en") return x || t("room");
+    return ROOM_EN[x] || t("room");
+  }
+  function groupTitle(x) { return LANG === "en" ? (GROUP_EN[x] || x) : x; }
+  function fcMessage(msg) {
+    if (LANG === "zh" || !msg) return msg;
+    const m = msg.match(/^数据积累中（(\d+)\/(\d+) 天），暂不预测$/);
+    if (m) return `Collecting data (${m[1]}/${m[2]} days) — no forecast yet`;
+    if (msg === "数据还不够，先积累几天历史，才能预测") return t("fcEmpty");
+    return msg;
+  }
+  function applyLang() {
+    document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
+    document.title = t("title");
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    const b = document.getElementById("btnLang");
+    if (b) b.textContent = LANG === "zh" ? "EN" : "中";
+    render();
+  }
 
   /* ---------- 工具 ---------- */
   function ago(ts) {
     if (!ts) return "";
     const d = Math.max(0, Date.now() / 1000 - ts);
-    if (d < 25) return "刚刚";
-    if (d < 90) return "1 分钟前";
-    if (d < 3600) return Math.round(d / 60) + " 分钟前";
-    return Math.round(d / 3600) + " 小时前";
+    if (d < 25) return t("ago_now");
+    if (d < 90) return t("ago_min", 1);
+    if (d < 3600) return t("ago_min", Math.round(d / 60));
+    return t("ago_hour", Math.round(d / 3600));
   }
 
   function setLive(cls) {
@@ -63,16 +206,16 @@
     const snap = S.snap;
     if (!snap) return;
 
-    $("#room").textContent = snap.room || "自习室";
-    $("#mode").textContent = MODE_TEXT[snap.mode] || snap.mode || "—";
+    $("#room").textContent = roomName(snap.room);
+    $("#mode").textContent = t("mode_" + snap.mode) || snap.mode || "—";
     const isVideo = /\.(mp4|mov|m4v|avi|mkv|webm)$/i.test(snap.source || "");
     $("#btnReplay").style.display = isVideo ? "inline-block" : "none";
 
     if (snap.source) {
       $("#sub").textContent =
-        `实时分析 · ${snap.source}` +
-        (snap.fast ? " · 演示时序" : "") +
-        (snap.ended ? " · 已播完" : "");
+        t("subLive", snap.source) +
+        (snap.fast ? t("demoTag") : "") +
+        (snap.ended ? t("endedTag") : "");
     }
 
     const sm = snap.summary || {};
@@ -108,7 +251,7 @@
     startingCam = true;
     if (btn) {
       btn.disabled = true;
-      btn.textContent = "启动中…";
+      btn.textContent = t("starting");
     }
     try {
       const r = await fetch("/api/camera/start", {
@@ -117,15 +260,15 @@
         body: JSON.stringify({ index: idx }),
       });
       const d = await r.json().catch(() => ({}));
-      if (d.ok) toast(`摄像头 ${idx} 已启动`, "ok");
-      else toast(`摄像头 ${idx} 打不开，换一个编号试试`, "err");
+      if (d.ok) toast(t("camStarted", idx), "ok");
+      else toast(t("camFailed", idx), "err");
     } catch (e) {
-      toast("启动失败：" + e.message, "err");
+      toast(t("startFailed", e.message), "err");
     } finally {
       startingCam = false;
       if (btn) {
         btn.disabled = false;
-        btn.textContent = "启动";
+        btn.textContent = t("start");
       }
     }
   }
@@ -136,16 +279,12 @@
     const el = $("#alert");
     let msg = "";
 
-    // 优先级最高：机位偏移会让所有座位同时误判，比任何单座问题都严重
     if (
       (snap.camera === "ok" || snap.camera === "mock") &&
       typeof snap.scene_drift === "number" &&
       snap.scene_drift >= DRIFT_WARN
     ) {
-      msg =
-        `<strong>画面变化异常（${Math.round(snap.scene_drift * 100)}%）。</strong>` +
-        "摄像头可能被移动过，或光照整体变了——此刻所有座位的判断都不可信。" +
-        '请到 <a href="/calibrate">标定页</a> 重新点「拍空镜」。';
+      msg = t("drift", Math.round(snap.scene_drift * 100));
       el.innerHTML = msg;
       el.classList.remove("hidden");
       return;
@@ -153,34 +292,24 @@
 
     switch (snap.camera) {
       case "idle":
-        msg =
-          "<strong>摄像头还没有启动。</strong>选好设备后点上面的「启动」——" +
-          "在你点之前，程序不会打开摄像头。";
+        msg = t("alIdle");
         break;
       case "offline":
-        msg =
-          "<strong>相机离线。</strong>请检查连接线，并确认没有别的程序占用摄像头" +
-          "（腾讯会议 / Zoom / 微信视频 / Photo Booth）。<br>" +
+        msg = t("alOffline") +
           '<button class="btn small-btn" id="btnReconnect" style="margin-top:8px">' +
-          "重试连接摄像头</button>";
+          t("btnReconnect") + "</button>";
         break;
       case "ended":
-        msg =
-          "<strong>视频已播放完毕。</strong>分析结果停留在最后一帧，不再更新。" +
-          "重新上传可再分析一遍；接摄像头时才是持续实时分析。";
+        msg = t("alEnded");
         break;
       case "stalled":
-        msg = "<strong>画面卡住了。</strong>超过 8 秒没有新画面，下面的状态可能已经过时。";
+        msg = t("alStalled");
         break;
       case "disabled":
-        msg =
-          "<strong>没有接相机。</strong>可以在 <a href=\"/calibrate\">标定页</a> 上传一段录像，" +
-          "或者用 <code>--source 0</code> 接上摄像头。";
+        msg = t("alDisabled");
         break;
       case "no_reference":
-        msg =
-          '<strong>还没拍空镜。</strong>先打开 <a href="/calibrate">标定页</a>：' +
-          "房间空着时点「拍空镜」；没有相机的话，也可以在那里上传一段录像。";
+        msg = t("alNoRef");
         break;
     }
     if (msg) {
@@ -189,13 +318,11 @@
       if (b) {
         b.onclick = async () => {
           b.disabled = true;
-          b.textContent = "正在连接…";
+          b.textContent = t("reconnecting");
           const r = await fetch("/api/camera/reconnect", { method: "POST" });
           const d = await r.json().catch(() => ({}));
-          toast(
-            d.ok ? "摄像头已连上" : `还是不行：${d.status || d.error || "未知"}`,
-            d.ok ? "ok" : "err"
-          );
+          toast(d.ok ? t("reconnected") : t("stillBad", d.status || d.error || "?"),
+                d.ok ? "ok" : "err");
         };
       }
       el.classList.remove("hidden");
@@ -204,14 +331,30 @@
     }
   }
 
+  const ADVICE_MAP = {
+    "现在空位充足，可以直接来": "adv_plenty",
+    "还有位置，但不多": "adv_few",
+    "现在满座，建议稍后": "adv_full",
+    "还没有数据": "adv_nodata",
+    "暂时看不到座位情况": "adv_hidden",
+  };
+  function adviceText(txt) {
+    if (!txt) return "—";
+    if (LANG === "zh") return txt;
+    if (ADVICE_MAP[txt]) return t(ADVICE_MAP[txt]);
+    const m = txt.match(/^(.+)；(.+) 后预计更空$/);
+    if (m && ADVICE_MAP[m[1]]) return t(ADVICE_MAP[m[1]]) + t("adv_later", m[2]);
+    return txt;
+  }
+
   function renderAdvice(snap) {
     const a = snap.advice || {};
     const box = $("#advice");
     box.className = "advice" + (a.level ? " " + a.level : "");
-    $("#adviceText").textContent = a.text || "—";
+    $("#adviceText").textContent = adviceText(a.text);
     const parts = [];
-    if (typeof a.free === "number") parts.push(`当前 ${a.free}/${a.total} 个空位`);
-    if (a.unknown) parts.push(`${a.unknown} 个座位暂时看不到`);
+    if (typeof a.free === "number") parts.push(t("advFree", a.free, a.total));
+    if (a.unknown) parts.push(t("advUnk", a.unknown));
     $("#adviceSub").textContent = parts.join(" · ");
   }
 
@@ -259,10 +402,10 @@
           const wrap = document.createElement("div");
           wrap.className = "group";
           if (g.title) {
-            const t = document.createElement("div");
-            t.className = "group-title";
-            t.textContent = g.title;
-            wrap.appendChild(t);
+            const titleEl = document.createElement("div");
+            titleEl.className = "group-title";
+            titleEl.textContent = groupTitle(g.title);
+            wrap.appendChild(titleEl);
           }
           const n = g.cols || 4;
           const inner = document.createElement("div");
@@ -325,7 +468,7 @@
       el.dataset.state = ds;
       el.dataset.id = seat.id;
       $(".sid", el).textContent = seat.label;
-      $(".st", el).textContent = STATE_TEXT[ds] || ds;
+      $(".st", el).textContent = stateText(ds);
       el.classList.toggle("conflict", !!seat.conflict);
       el.classList.toggle("corrected", !!seat.corrected);
       if (ds === "reserved") {
@@ -334,9 +477,9 @@
         el.classList.remove("urgent");
         $(".ago", el).textContent =
           seat.state === "unknown"
-            ? "无数据"
+            ? t("unknownData")
             : seat.corrected
-            ? "人工核对"
+            ? t("manualCheck")
             : ago(seat.updated);
       }
       el.title = `${seat.label}${
@@ -370,7 +513,7 @@
     if (records.length < 2) {
       ctx.fillStyle = "#94a3b8";
       ctx.font = "12px -apple-system, sans-serif";
-      ctx.fillText("数据还不够，等一会儿再来看", 4, h / 2);
+      ctx.fillText(t("fcEmpty"), 4, h / 2);
       return;
     }
 
@@ -418,7 +561,7 @@
     ctx.arc(x(records.length - 1), y(last.free), 3.5, 0, Math.PI * 2);
     ctx.fill();
 
-    $("#sparkNote").textContent = `最近一小时空位变化，现在 ${last.free} 个`;
+    $("#sparkNote").textContent = t("sparkLive", last.free);
   }
 
   /* ---------- 接下来几小时 ---------- */
@@ -429,21 +572,21 @@
       const box = $("#fc");
       if (d.status !== "ok" || !d.points || !d.points.length) {
         box.innerHTML = `<span class="muted small">${
-          d.message || "数据还不够，先积累几天历史，才能预测"
+          fcMessage(d.message) || t("fcEmpty")
         }</span>`;
         return;
       }
       const now = d.points_now && typeof d.points_now.free === "number" ? d.points_now.free : null;
       let html = "";
       if (now !== null) {
-        html += `<div class="chip now"><div class="t">现在</div><div class="v">${now}</div><div class="p">空位</div></div>`;
+        html += `<div class="chip now"><div class="t">${t("fcNow")}</div><div class="v">${now}</div><div class="p">${t("fcFree")}</div></div>`;
       }
       html += d.points
         .map(
           (p) =>
             `<div class="chip"><div class="t">${p.iso}</div><div class="v">${Math.round(
               p.pred_free
-            )}</div><div class="p">${Math.round(p.p_find * 100)}% 有座</div></div>`
+            )}</div><div class="p">${t("fcChance", Math.round(p.p_find * 100))}</div></div>`
         )
         .join("");
       box.innerHTML = html;
@@ -466,7 +609,7 @@
   }
 
   function myName() {
-    return localStorage.getItem("seat_name") || "同学";
+    return localStorage.getItem("seat_name") || t("defaultName");
   }
 
   function seatById(id) {
@@ -540,9 +683,9 @@
     // 演示录屏时就不会弹出原生输入框。
     const saved = localStorage.getItem("seat_name");
     if (!saved) {
-      const name = prompt("留个称呼，别人看到就知道是谁约的（可以留空）", "同学");
+      const name = prompt(t("promptName"), t("defaultName"));
       if (name === null) return;
-      localStorage.setItem("seat_name", (name || "同学").trim().slice(0, 12) || "同学");
+      localStorage.setItem("seat_name", (name || t("defaultName")).trim().slice(0, 12) || t("defaultName"));
     }
     const res = await fetch("/api/reserve", {
       method: "POST",
@@ -551,13 +694,13 @@
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast(d.error || "预约失败", "err");
+      toast(d.error || t("reserveFailed"), "err");
       return;
     }
     const r = d.reservation;
     const secs = r ? Math.max(0, Math.round(r.left)) : 600;
     toast(
-      secs >= 120 ? `已为你保留 ${Math.round(secs / 60)} 分钟` : `已为你保留 ${secs} 秒`,
+      secs >= 120 ? t("reservedMin", Math.round(secs / 60)) : t("reservedSec", secs),
       "ok"
     );
   }
@@ -570,10 +713,10 @@
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) {
-      toast(d.error || "取消失败", "err");
+      toast(d.error || t("cancelFailed"), "err");
       return;
     }
-    toast("已取消预约", "ok");
+    toast(t("cancelOk"), "ok");
   }
 
   /* ---------- 座位详情弹层 ---------- */
@@ -583,9 +726,9 @@
     const ds = displayState(seat);
 
     $("#sheetTitle").textContent = seat.label;
-    let meta = `系统判断：${STATE_TEXT[ds] || ds}`;
-    if (ds !== seat.state) meta += `（实际：${STATE_TEXT[seat.state] || seat.state}）`;
-    meta += ` · ${ago(seat.updated)}更新`;
+    let meta = t("metaSystem", stateText(ds));
+    if (ds !== seat.state) meta += t("metaActual", stateText(seat.state));
+    meta += t("metaUpdated", ago(seat.updated));
     $("#sheetMeta").textContent = meta;
 
     const r = seat.reservation;
@@ -594,32 +737,27 @@
 
     if (ds === "reserved") {
       html =
-        `<div class="resv-line">${mine ? "你已预约" : escapeHtml(r.name) + " 已预约"}` +
-        ` · <b id="resvCount">${fmtLeft(r.expires)}</b> 后自动释放</div>`;
+        `<div class="resv-line">${mine ? t("reserveMine") : escapeHtml(r.name) + t("reserveOther", "")}` +
+        ` · <b id="resvCount">${fmtLeft(r.expires)}</b>${t("reserveAfter")}</div>`;
       if (seat.conflict) {
-        html +=
-          '<div class="resv-warn">摄像头看到这个座位' +
-          (seat.conflict === "away" ? "上有物品（暂离）" : "已经有人在坐") +
-          "，可能被人先占了。</div>";
+        html += '<div class="resv-warn">' +
+          (seat.conflict === "away" ? t("conflictAway") : t("conflictOcc")) + "</div>";
       }
-      if (mine) html += '<button class="btn small-btn" id="btnCancelResv">取消预约</button>';
+      if (mine) html += `<button class="btn small-btn" id="btnCancelResv">${t("cancelResv")}</button>`;
     } else if (seat.state === "free") {
       html =
-        '<button class="btn ok" id="btnReserve">预约这个座位（保留 10 分钟）</button>' +
-        '<p class="muted small" style="margin:8px 0 0">' +
-        "预约只是先在页面上占个位，不会真的锁住椅子；到了没人坐，10 分钟后自动释放。</p>";
+        `<button class="btn ok" id="btnReserve">${t("reserveBtn")}</button>` +
+        '<p class="muted small" style="margin:8px 0 0">' + t("reserveHint") + "</p>";
     } else if (seat.state === "occupied") {
-      html = '<div class="muted small">这个座位有人，不能预约</div>';
+      html = `<div class="muted small">${t("noReserveOcc")}</div>`;
     } else if (seat.state === "away") {
-      html = '<div class="muted small">这个座位东西还在（暂离），不能预约</div>';
+      html = `<div class="muted small">${t("noReserveAway")}</div>`;
     } else {
-      html = '<div class="muted small">看不到这个座位的情况，暂时不能预约</div>';
+      html = `<div class="muted small">${t("noReserveUnk")}</div>`;
     }
 
     if (seat.corrected && ds !== "reserved") {
-      html =
-        `<div class="corr-line">你看到的"${STATE_TEXT[seat.corrected]}"来自人工核对，` +
-        `5 分钟后自动交还摄像头。</div>` + html;
+      html = `<div class="corr-line">${t("correctedLine", stateText(seat.corrected))}</div>` + html;
     }
 
     const box = $("#sheetReserve");
@@ -652,25 +790,32 @@
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast(d.error || "提交失败", "err");
+        toast(d.error || t("submitFailed"), "err");
         return;
       }
-      toast(says === "person" ? "已标记为有人，5 分钟内以此为准" : "已标记为空位，5 分钟内以此为准", "ok");
+      toast(says === "person" ? t("markedPerson") : t("markedEmpty"), "ok");
       // 关掉弹层，否则遮罩挡住页面，看不出卡片已经变了
       closeSheet();
     } catch (e) {
-      toast("提交失败，检查网络", "err");
+      toast(t("submitFailNet"), "err");
     }
   }
 
   /* ---------- 启动 ---------- */
   function boot() {
     $("#btnStartCam").addEventListener("click", startCamera);
+    $("#btnLang").addEventListener("click", () => {
+      LANG = LANG === "zh" ? "en" : "zh";
+      localStorage.setItem("seat_lang", LANG);
+      applyLang();
+      toast(t("switched"), "ok");
+    });
+    applyLang();
 
     $("#btnReplay").addEventListener("click", async () => {
       const r = await fetch("/api/replay", { method: "POST" });
       const d = await r.json().catch(() => ({}));
-      toast(d.ok ? "已从头重播" : d.message || d.error || "重播失败", d.ok ? "ok" : "err");
+      toast(d.ok ? t("replayed") : (d.message || d.error || t("replayFailed")), d.ok ? "ok" : "err");
     });
 
     $("#sheetClose").addEventListener("click", closeSheet);
