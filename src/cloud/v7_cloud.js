@@ -6,6 +6,7 @@
     publishableKey: 'wbpk_MraPrKeo7jiMTc3fk73hOS_kk10ahcUCdl6Lns0ct09zfrOpLZvGWiN'
   };
   var cloud = null, pending = null, me = null, pushTimer = null, tick = null;
+  var applying = false, lastPull = 0;
 
   function cinit() {
     if (cloud) return cloud;
@@ -89,18 +90,28 @@
   function pull() {
     var c = cinit();
     if (!c || !signedIn()) return Promise.resolve(false);
+    /* 本机还有没写出去的改动时先推再拉，避免被云端旧值盖掉 */
+    if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; push(); }
     return c.database.from('seat_prefs').select('*').maybeSingle().then(function (r) {
       if (r && r.error) return false;
       var d = r && r.data;
-      if (!d) { push(); return false; }
-      var pref = d.pref ? String(d.pref).split(',').filter(Boolean) : [];
+      var pref = d && d.pref ? String(d.pref).split(',').filter(Boolean) : [];
+      var nick = d && d.nick ? String(d.nick) : '';
+      /* 没有行，或行在但两个字段都空：把本机设置回填，别让首次登录停在这里 */
+      if (!d || (!pref.length && !nick)) { push(); return false; }
+      var local = [];
+      try { local = JSON.parse(localStorage.getItem('seat_pref') || '[]'); } catch (e) {}
+      if (!Array.isArray(local)) local = [];
+      var changed = pref.length !== local.length || pref.some(function (x, i) { return x !== local[i]; });
+      applying = true;
       try {
-        if (pref.length) localStorage.setItem('seat_pref', JSON.stringify(pref));
-        if (d.nick) localStorage.setItem('seat_name', JSON.stringify(String(d.nick)));
+        localStorage.setItem('seat_pref', JSON.stringify(pref));
+        if (nick) localStorage.setItem('seat_name', JSON.stringify(nick));
       } catch (e) {}
-      if (pref.length && window.__seatApplyCloud) window.__seatApplyCloud(pref);
+      if (pref.length && changed && window.__seatApplyCloud) window.__seatApplyCloud(pref);
+      applying = false;
       return true;
-    }).catch(function () { return false; });
+    }).catch(function () { applying = false; return false; });
   }
 
   /* ---- 写云端偏好：先看有没有行，再决定 update 还是 insert ---- */
@@ -117,10 +128,20 @@
     }).then(function (r) { return !(r && r.error); }).catch(function () { return false; });
   }
   function queuePush() {
-    if (!signedIn()) return;
+    if (!signedIn() || applying) return;
     clearTimeout(pushTimer);
     pushTimer = setTimeout(push, 700);
   }
+  /* 切回前台或定时拉一次，已登录的设备不用手动刷新 */
+  function pullThrottled(force) {
+    if (!signedIn() || document.hidden) return;
+    var now = Date.now();
+    if (!force && now - lastPull < 3000) return;
+    lastPull = now;
+    pull();
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) pullThrottled(true); });
+  setInterval(function () { pullThrottled(false); }, 5000);
 
   function logout() {
     pending = null;

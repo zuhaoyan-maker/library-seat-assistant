@@ -313,6 +313,20 @@
     qaRefresh();
   })();
 
+  /* 文件选择：原生 input 的「选择文件 / 未选择任何文件」由浏览器语言决定，
+     改成自定义 label，文案走页面词典，选中后显示文件名 */
+  (function bootFilePick() {
+    var inp = document.getElementById('videoFile');
+    var nm = document.getElementById('videoFileName');
+    if (!inp || !nm) return;
+    function show() {
+      var f = inp.files && inp.files[0];
+      nm.textContent = f ? f.name : (I && I.t ? I.t('src.upload.none') : '');
+    }
+    inp.addEventListener('change', show);
+    show();
+  })();
+
   /* ================= 3. 跨设备同步（同步链接 / 同步码） =================
      静态站没有服务端，把状态打包进一段 base64 码，另一台设备打开链接或粘贴即可恢复。 */
   function b64encode(s) {

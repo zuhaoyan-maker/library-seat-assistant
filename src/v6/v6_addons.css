@@ -132,3 +132,12 @@ html[data-theme="night"] #fc { filter: brightness(1.15) saturate(0.9); }
   padding: 8px 9px; margin: 8px 0; color: var(--muted);
 }
 .sync-box .status { margin-top: 7px; }
+
+/* ---------- 文件选择：替代浏览器原生文案 ---------- */
+.filepick { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; max-width: 100%; }
+.filepick-btn {
+  background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px;
+  padding: 7px 12px; font-size: 12px; color: #0f172a; white-space: nowrap;
+}
+.filepick-name { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme="night"] .filepick-btn { background: #1f2b3e; border-color: #3b4c66; color: #dbe6f6; }

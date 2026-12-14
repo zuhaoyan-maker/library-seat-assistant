@@ -84,11 +84,20 @@ OLD_SET = u'''  function set(k, v) {
   }'''
 NEW_SET = u'''  function set(k, v) {
     try { box().setItem("seat_" + k, JSON.stringify(v)); } catch (e) {}
-    // 改了常坐区域就顺手推到云端，换设备才拿得回来
-    if (k === "pref" && window.SeatCloud) window.SeatCloud.queuePush();
+    // 常坐区域和预约称呼都推到云端，换设备才拿得回来
+    if ((k === "pref" || k === "name") && window.SeatCloud) window.SeatCloud.queuePush();
   }'''
 must(src.count(OLD_SET) == 1, "set() 锚点")
 src = src.replace(OLD_SET, NEW_SET, 1)
+
+# ---------- 3b. 英文界面用英文房间名 ----------
+OLD_ROOM = u'    $("#room").textContent = snap.room || "自习室";'
+NEW_ROOM = u'    $("#room").textContent = (document.documentElement.lang === "en")\n      ? "Harmonia D study room" : (snap.room || "自习室");'
+# 房间名订正已下放到 build_v6.py；这里兼容仍由旧版 v6 生成的输入
+if src.count(OLD_ROOM) == 1:
+    src = src.replace(OLD_ROOM, NEW_ROOM, 1)
+else:
+    must(u"Harmonia D study room" in src, "room 标题已由 v6 构建写入")
 
 # ---------- 4b. 放行云服务域名，否则会被页面自带的 mock fetch 吞掉 ----------
 OLD_FETCH = u"    if(u.indexOf('formsubmit.co')>=0) return REAL_FETCH(url,opt);"
